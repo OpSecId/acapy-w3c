@@ -162,8 +162,12 @@ def render_ui(title: str, tagline: str, accent: str | None) -> tuple[str, dict]:
     """The UI page with the brand settings filled in, and its headers."""
     brand = ""
     if accent:
-        # Applies in light and dark mode: it overrides the light-dark() pair
-        brand = f":root {{ --accent: {accent}; }}"
+        # Overrides the page's light-dark() accent pair; dark mode gets a
+        # lighter version of the brand color, for contrast on the dark greys
+        brand = (
+            f":root {{ --accent: light-dark({accent}, "
+            f"color-mix(in srgb, {accent} 65%, white)); }}"
+        )
     page = (
         UI_TEMPLATE.replace("{{title}}", html.escape(title))
         .replace("{{tagline}}", html.escape(tagline))
