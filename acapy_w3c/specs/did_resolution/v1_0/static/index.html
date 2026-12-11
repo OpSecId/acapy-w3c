@@ -271,10 +271,10 @@ header p { margin: 6px 0 0; color: var(--muted); }
 .json-view pre { margin: 0; padding-right: 36px; }
 .json-view > .icon-btn { position: absolute; top: 6px; right: 6px; background: var(--surface);
   border: 1px solid var(--border); }
-.card .spec a, footer nav a { display: inline-block; padding: 0 6px; font: 11px/18px var(--mono);
+.card .spec a, .status .spec a, footer nav a { display: inline-block; padding: 0 6px; font: 11px/18px var(--mono);
   color: var(--muted); background: var(--surface); border: 1px solid var(--border);
   border-radius: 4px; }
-.card .spec a:hover, footer nav a:hover { color: var(--accent); border-color: var(--accent-line);
+.card .spec a:hover, .status .spec a:hover, footer nav a:hover { color: var(--accent); border-color: var(--accent-line);
   text-decoration: none; }
 .card-body { padding: 10px 14px; display: grid; gap: 10px; min-width: 0; }
 .empty { margin: 0; color: var(--muted); font-size: 13px; }
@@ -305,12 +305,6 @@ header p { margin: 6px 0 0; color: var(--muted); }
 .tag { padding: 0 6px; font: 12px var(--mono); border-radius: 4px; color: var(--text);
   background: var(--sunken); border: 1px solid var(--border); max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.raw > summary { display: flex; align-items: center; gap: 8px; width: fit-content;
-  cursor: pointer; font-size: 12.5px; color: var(--muted); list-style: none; }
-.raw > summary:hover { color: var(--text); }
-.raw > summary::-webkit-details-marker { display: none; }
-.raw > summary::before { content: "{ }"; font: 600 11px var(--mono); color: var(--faint); }
-.raw[open] pre { animation: rise 0.2s var(--ease) both; }
 pre { margin: 8px 0 0; padding: 10px 12px; overflow: auto; max-height: 520px;
   overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere;
   font: 12px/1.6 var(--mono); background: var(--sunken); border: 1px solid var(--border);
@@ -769,13 +763,6 @@ function jsonView(value) {
   return pre;
 }
 
-function rawJson(value, label) {
-  return el('details', {class: 'raw'},
-    el('summary', {}, label,
-      copyButton(() => JSON.stringify(value, null, 2), {title: 'Copy JSON'})),
-    jsonView(value));
-}
-
 // ---- Result rendering
 function card(title, specHref, specLabel, ...body) {
   return el('article', {class: 'card'},
@@ -965,16 +952,25 @@ function safeDecode(url) {
   try { return decodeURIComponent(url); } catch { return url; }
 }
 
-function statusBar({status, label, tone, contentType, ms, url, mediaType}) {
+function statusBar({status, label, tone, contentType, ms, url, mediaType, body, isResult}) {
   const curl = `curl -H 'Accept: ${mediaType}' '${url}'`;
+  // The whole response body as JSON: the DID Resolution Result (7), or the
+  // DID document alone
+  const copyBody = body && typeof body === 'object' &&
+    copyButton(() => JSON.stringify(body, null, 2), isResult ?
+      {label: 'result', title: 'Copy the DID resolution result (JSON)'} :
+      {label: 'document', title: 'Copy the DID document (JSON)'});
   return el('div', {class: `status ${tone}`},
     el('div', {class: 'status-top'},
       el('span', {class: 'badge', text: `HTTP ${status}`}),
       el('span', {class: 'label', text: label}),
-      el('span', {class: 'meta', text: `${contentType || 'no content type'} · ${ms} ms`})),
+      el('span', {class: 'meta', text: `${contentType || 'no content type'} · ${ms} ms`}),
+      isResult && el('span', {class: 'spec'},
+        link(SPEC + '#did-resolution-result', '7. DID Resolution Result'))),
     el('div', {class: 'request'},
       el('span', {class: 'verb', text: 'GET'}),
       copyable(url, {max: 96, display: safeDecode(url)}),
+      copyBody,
       copyButton(curl, {label: 'curl', title: 'Copy as curl'})));
 }
 
@@ -1033,7 +1029,8 @@ async function resolveDid(did) {
     label = 'Error'; tone = 'err';
   }
 
-  const blocks = [statusBar({status: response.status, label, tone, contentType, ms, url, mediaType})];
+  const blocks = [statusBar({status: response.status, label, tone, contentType, ms, url,
+    mediaType, body, isResult})];
   if(isResult) {
     blocks.push(viewCard('resolutionMetadata', 'DID Resolution Metadata',
       SPEC + '#did-resolution-metadata', '4.2 DID Resolution Metadata',
@@ -1044,8 +1041,6 @@ async function resolveDid(did) {
     blocks.push(viewCard('documentMetadata', 'DID Document Metadata',
       SPEC + '#did-document-metadata', '4.3 DID Document Metadata',
       body.didDocumentMetadata, metadataRows(documentMetadata)));
-    blocks.push(card('DID Resolution Result', SPEC + '#did-resolution-result',
-      '7. DID Resolution Result', rawJson(body, 'Full result')));
   } else if(body && typeof body === 'object') {
     blocks.push(viewCard('document', 'DID Document', CORE + '#did-documents',
       'DID Core · DID Documents', body, documentBody(body)));
