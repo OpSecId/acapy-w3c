@@ -5,7 +5,7 @@ import io
 import os
 import stat
 import uuid
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import pytest
 from aiohttp import web
@@ -578,3 +578,12 @@ def test_dashboard_tls_needs_both(monkeypatch):
     monkeypatch.setenv("ACAPY_W3C_DASHBOARD_TLS_KEY", "e.key")
     settings = dashboard_settings({"port": "8091"})
     assert (settings["tls_cert"], settings["tls_key"]) == ("e.pem", "e.key")
+
+
+async def test_page_has_its_favicon(client):
+    response = await client.get("/", headers={"Accept": "text/html"})
+    text = await response.text()
+    icon = text.split('<link rel="icon" type="image/svg+xml" href="')[1].split('"')[0]
+    svg = unquote(icon.removeprefix("data:image/svg+xml,"))
+    assert svg.startswith("<svg") and "<rect" in svg and "#1d4ed8" in svg
+    assert "img-src data:;" in response.headers["Content-Security-Policy"]

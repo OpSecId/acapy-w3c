@@ -18,6 +18,7 @@ import html
 import re
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 from aiohttp import web
 
@@ -45,6 +46,22 @@ INTERACTION = re.compile(r"/interactions/[^/]+")
 DEFAULTS = {"issuer": "status", "verifier": "default", "holder": "default"}
 DEFAULT_TITLE = "VCALM Dashboard"
 DEFAULT_TAGLINE = "Manage a test suite implementation"
+# The header mark (static/index.html .mark), for the tab icon; a favicon
+# gets no page CSS, so the color is written in instead of currentColor
+FAVICON = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">'
+    '<rect x="3" y="3" width="26" height="26" rx="7" stroke="{c}" '
+    'stroke-opacity="0.35" stroke-width="2"/>'
+    '<rect x="8.5" y="8.5" width="15" height="15" rx="4" stroke="{c}" '
+    'stroke-opacity="0.6" stroke-width="2"/>'
+    '<rect x="13" y="13" width="6" height="6" rx="1.5" fill="{c}"/>'
+    "</svg>"
+)
+
+
+def favicon(color: str) -> str:
+    """The dashboard mark as a data: URL, in the given color."""
+    return "data:image/svg+xml," + quote(FAVICON.format(c=color), safe="")
 
 
 def setting(config, name: str) -> str:
@@ -251,11 +268,14 @@ def render_page(title: str, tagline: str, accent: str | None) -> tuple[str, dict
         PAGE_FILE.read_text(encoding="utf-8")
         .replace("{{title}}", html.escape(title))
         .replace("{{tagline}}", html.escape(tagline))
+        .replace("{{favicon}}", favicon(accent or resolution.DEFAULT_ACCENT))
         .replace("/*{{brand}}*/", brand)
     )
     headers = {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": resolution.ui_content_security_policy(page),
+        "Content-Security-Policy": resolution.ui_content_security_policy(
+            page, data_images=True
+        ),
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "Cache-Control": "no-store",
