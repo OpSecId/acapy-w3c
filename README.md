@@ -1,2 +1,242 @@
 # acapy-w3c
-ACA-Py plugin implementing W3C specifications, starting with DID Resolution
+
+An [ACA-Py](https://github.com/openwallet-foundation/acapy) plugin that
+implements W3C specifications: DID Resolution and the Verifiable
+Credentials family.
+
+> **Status:** scaffold only. The package layout, configuration names and
+> stubs are in place; no algorithm or endpoint is implemented yet.
+
+## Description
+
+The plugin implements W3C specifications directly from their text. It does
+not wrap ACA-Py's own implementations. For example, DID Resolution has its
+own resolution algorithm and DID method drivers, and it does not use ACA-Py's
+`DIDResolver`. ACA-Py's resolver keeps working as before.
+
+The W3C endpoints run on a public HTTP server on their own port. This is
+separate from the ACA-Py admin API, so clients do not need the admin API key.
+
+### Specifications
+
+| Specification | Version | Status | Package | Endpoint |
+|---|---|---|---|---|
+| [DID Resolution](https://www.w3.org/TR/did-resolution/) | v1.0 | Candidate Recommendation Draft, 2026-11-30 | `did_resolution` | `GET /1.0/identifiers/{did}` |
+| [Verifiable Credentials Data Model](https://www.w3.org/TR/vc-data-model-2.0/) | v2.0 | Recommendation, 2025-05-15 | `vc_data_model` | none |
+| [VC Data Integrity](https://www.w3.org/TR/vc-data-integrity/) | 1.0 | Recommendation, 2025-05-15 | `vc_data_integrity` | none |
+| [Bitstring Status List](https://www.w3.org/TR/vc-bitstring-status-list/) | v1.0 | Recommendation, 2025-05-15 | `vc_bitstring_status_list` | none |
+| [Recognized Entities](https://www.w3.org/TR/vc-recognized-entities/) | v1.0 | Working Draft, 2026-12-09 | `vc_recognized_entities` | none |
+| [VC Rendering Methods](https://www.w3.org/TR/vc-render-method/) | v1.0 | Working Draft, 2026-12-01 | `vc_render_method` | none |
+| [VC Barcodes](https://www.w3.org/TR/vc-barcodes/) | v1.0 | Working Draft, 2026-11-30 | `vc_barcodes` | none |
+| [Securing VCs using JOSE and COSE](https://www.w3.org/TR/vc-jose-cose/) | v1.0 | Recommendation, 2026-10-13 | `vc_jose_cose` | none |
+| [Data Integrity EdDSA Cryptosuites](https://www.w3.org/TR/vc-di-eddsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_eddsa` | none |
+| [Data Integrity ECDSA Cryptosuites](https://www.w3.org/TR/vc-di-ecdsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_ecdsa` | none |
+| [Data Integrity BBS Cryptosuites](https://www.w3.org/TR/vc-di-bbs/) | v1.0 | Candidate Recommendation Draft, 2026-09-10 | `vc_di_bbs` | none |
+| [Quantum-Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant/) | v1.0 | First Public Working Draft, 2026-06-16 | `vc_di_quantum_resistant` | none |
+| [VC Forgery Defense](https://www.w3.org/TR/vc-forgery-defense/) | v1.0 | Working Draft, 2026-08-25 | `vc_forgery_defense` | none |
+| [VCALM](https://www.w3.org/TR/vcalm/) | v1.0 | Working Draft, 2026-12-07 | `vcalm` | 24 endpoints defined, not served yet |
+
+Packages are under `acapy_w3c.specs`. Each records the version and draft it
+follows in its `SPEC` metadata.
+
+Supported DID methods for DID Resolution:
+
+| Method | Spec |
+|---|---|
+| `did:key` | [did:key method](https://w3c-ccg.github.io/did-key-spec/) |
+
+## Configuration
+
+Load every specification:
+
+```sh
+aca-py start --plugin acapy_w3c ...
+```
+
+Or load a single one:
+
+```sh
+aca-py start --plugin acapy_w3c.specs.did_resolution ...
+```
+
+The public server reads its settings from the `acapy_w3c` section of
+`--plugin-config`, or from `--plugin-config-value`. Environment variables
+are the fallback.
+
+| Setting | Environment variable | Description |
+|---|---|---|
+| `host` | `ACAPY_W3C_HOST` | Interface the public server listens on |
+| `port` | `ACAPY_W3C_PORT` | Port the public server listens on |
+
+```yaml
+# --plugin-config plugin-config.yml
+acapy_w3c:
+  host: 0.0.0.0
+  port: 8080
+```
+
+All specifications share one server and one configuration section.
+
+## Design
+
+### Layout
+
+```
+acapy_w3c/
+  __init__.py               setup(): sets up every spec
+  common/                   code shared by every spec
+    config.py               acapy_w3c settings and ACAPY_W3C_* variables
+    server.py               public aiohttp server
+    models.py               base pydantic model (camelCase JSON aliases)
+    jsonld.py               JSON-LD document loader
+  specs/
+    did_resolution/
+      __init__.py           setup(): sets up the current version
+      v1_0/
+        __init__.py         SPEC metadata, setup() for v1.0
+        routes.py           9.1 HTTP(S) Binding
+        resolve.py          4. DID Resolution, 4.4 DID Resolution Algorithm
+        models.py           4.1-4.3, 7, 8: pydantic models
+        methods/
+          key.py            did:key driver
+    vc_data_model/v2_0/     models.py, verification.py (7.1)
+    vc_data_integrity/v1_0/ models.py, algorithms.py (4.2-4.6)
+    vc_bitstring_status_list/v1_0/  models.py, algorithms.py (3.1-3.4)
+    vc_recognized_entities/v1_0/    models.py, algorithms.py (4.1-4.4)
+    vc_render_method/v1_0/  models.py, algorithms.py (3.1-3.2)
+    vc_barcodes/v1_0/       models.py, algorithms.py (3.1-3.2),
+                            ecdsa_xi_2023.py (3.2.3)
+    vc_jose_cose/v1_0/      jose.py, sd_jwt.py, cose.py (3, 5.1-5.3),
+                            key_discovery.py (4), validation.py (5.4),
+                            media_types.py (6.1)
+    vc_di_eddsa/v1_0/       common.py (3.1), eddsa_rdfc_2022.py (3.2),
+                            eddsa_jcs_2022.py (3.3)
+    vc_di_ecdsa/v1_0/       common.py (3.1), ecdsa_rdfc_2019.py (3.2),
+                            ecdsa_jcs_2019.py (3.3),
+                            selective_disclosure.py (3.4),
+                            ecdsa_sd_2023.py (3.5-3.6)
+    vc_di_bbs/v1_0/         common.py (3.1), bbs_2023.py (3.2-3.3)
+    vc_di_quantum_resistant/v1_0/   common.py (3.1-3.2), mldsa.py, slhdsa.py,
+                            falcon.py, sqisign.py (3.3-3.6),
+                            selective_disclosure.py (3.7)
+    vc_forgery_defense/v1_0/        models.py, algorithms.py (5.1-5.3)
+    vcalm/v1_0/             routes.py (3.2-3.7, appendix E)
+  tests/                    plugin-level tests
+docker/                     Dockerfile and default ACA-Py config
+```
+
+Unit tests for a module go in a `tests/` folder next to it.
+
+### Versions
+
+Each specification has its own version directories, for example
+`specs/did_resolution/v1_0/`. A new version of a specification goes in a
+new directory next to the old one, so both can run side by side. The
+version also appears in the endpoint path, as in `/1.0/identifiers/{did}`.
+
+The package itself has a semantic version, which follows the ACA-Py
+release it supports.
+
+The plugin does not use ACA-Py's `definition.py` versioning. That is
+meant for DIDComm protocol versions, and these endpoints are not DIDComm
+protocols.
+
+### Cryptosuites
+
+Each cryptosuite specification is its own package under `specs/`, with its
+own version directories, for example `specs/vc_di_eddsa/v1_0/` with one
+module per cryptosuite (`eddsa_rdfc_2022.py`, `eddsa_jcs_2022.py`).
+
+`vc_data_integrity` holds the cryptosuite interface (section 3,
+Cryptographic Suites) and a registry keyed by cryptosuite name. Each
+cryptosuite package registers its cryptosuites there in its `setup()`. A
+specification that defines a cryptosuite of its own does the same; for
+example, `vc_barcodes` registers `ecdsa-xi-2023`.
+
+Cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa`, `vc_di_bbs` and
+`vc_di_quantum_resistant`. Each cryptosuite module sets `CRYPTOSUITE` (or
+`CRYPTOSUITES`) to the names it registers. Algorithms a specification
+shares between its cryptosuites go in `common.py`, or in
+`selective_disclosure.py` for the selective disclosure functions.
+
+`vc_di_quantum_resistant` defines eleven cryptosuites in four signature
+families, so it has one module per family (`mldsa.py`, `slhdsa.py`,
+`falcon.py`, `sqisign.py`) rather than one per cryptosuite.
+
+`bbs-2023` uses the selective disclosure functions that VC DI ECDSA
+defines, in `vc_di_ecdsa/v1_0/selective_disclosure.py`.
+
+### VCALM endpoints
+
+`vcalm/v1_0/routes.py` defines a handler for each endpoint in the
+specification, but no server serves them yet. Unlike DID Resolution, most
+VCALM endpoints need authorization. Where they run and how they are
+authorized will be designed before they are served.
+
+### JSON-LD
+
+JSON-LD processing uses [pyld](https://github.com/digitalbazaar/pyld),
+which ACA-Py already depends on. JSON-LD is not a package under `specs/`,
+because the plugin does not implement those specifications itself. What the
+plugin adds is a document loader in `common/jsonld.py`. It serves known
+contexts from local copies and does not fetch contexts over the network.
+
+### Code conventions
+
+- Functions, parameters and models use the spec's terms, in snake_case:
+  `resolve`, `resolution_options`, `did_resolution_metadata`.
+- Pydantic models use the spec's camelCase names as aliases, so the JSON
+  matches the spec exactly.
+- Each docstring gives the spec section number, title and link, for
+  example:
+
+  ```python
+  async def resolve(did, resolution_options):
+      """Resolve a DID to a DID document, with its metadata.
+
+      Spec: 4.4 DID Resolution Algorithm
+      https://www.w3.org/TR/did-resolution/#resolving-algorithm
+      """
+  ```
+
+- Algorithm steps are comments in the spec's order, where the code does
+  the step.
+- Where code enforces a normative statement, the comment uses the
+  statement's key from the
+  [DID Resolution test suite](https://github.com/w3c/did-resolution-test-suite),
+  for example `# 4.4 (1)`.
+
+### Framework
+
+- [aiohttp](https://docs.aiohttp.org/), the web framework ACA-Py runs on,
+  for the public server.
+- [pydantic](https://docs.pydantic.dev/) for the specifications' data
+  models.
+
+## Development
+
+Uses [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv sync --extra aca-py   # install with ACA-Py
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+```
+
+### Docker
+
+Build from the repo root:
+
+```sh
+docker build -f docker/Dockerfile -t acapy-w3c .
+docker run --rm -p 3000:3000 -p 3001:3001 -p 8080:8080 acapy-w3c
+```
+
+`docker/default.yml` is the ACA-Py config the image starts with. Its admin
+API key and wallet key are placeholders; set your own for anything other
+than local development.
+
+## License
+
+[Apache License 2.0](LICENSE)
