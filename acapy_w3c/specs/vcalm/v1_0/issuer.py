@@ -147,7 +147,13 @@ async def add_status_entries(request, instance, credential: dict, reference) -> 
     from . import status
 
     entries = [
-        await status.allocate(request, instance.status_service, purpose, reference)
+        await status.allocate(
+            request,
+            instance.status_service,
+            purpose,
+            reference,
+            instance.index_allocator,
+        )
         for purpose in instance.status_purposes
     ]
     existing = credential.get("credentialStatus")

@@ -3,35 +3,90 @@
 Spec: 3. HTTP API
 https://www.w3.org/TR/vcalm/#http-api
 
-Each service is mounted on the plugin's public server under its instance:
-issuer instances at ``/issuers/{issuerId}``, the verifier at
-``/verifiers/{verifierId}``, status instances at ``/statuses/{statusId}``
-(VCALM 2.3 Instances: "the /credentials/issue endpoint can be provided at
-the end of a longer URL such as /instances/12345/credentials/issue").
+Each instance service is mounted on the plugin's public server under its
+instance: issuer instances at ``/issuers/{issuerId}``, verifiers at
+``/verifiers/{verifierId}``, holders at ``/holders/{holderId}``, status
+instances at ``/statuses/{statusId}`` (VCALM 2.3 Instances: "the
+/credentials/issue endpoint can be provided at the end of a longer URL such
+as /instances/12345/credentials/issue"). The workflow service is at
+``/workflows`` and the coordinator's interaction URLs at ``/interactions``.
+The OAuth 2.0 token endpoint is ``/oauth2/token``.
 """
 
 from aiohttp import web
 
-from . import issuer, status, verifier
+from . import coordinator, holder, issuer, oauth2, status, verifier, workflows
 
 ISSUER = "/issuers/{issuerId}"
 VERIFIER = "/verifiers/{verifierId}"
+HOLDER = "/holders/{holderId}"
 STATUS = "/statuses/{statusId}"
+WORKFLOW = "/workflows/{localWorkflowId}"
+EXCHANGE = WORKFLOW + "/exchanges/{localExchangeId}"
 
 
 def register(app: web.Application) -> None:
-    """Add the VCALM routes to the public server's app."""
+    """Add the VCALM routes, and the OAuth 2.0 check, to the public server's app."""
+    app.middlewares.append(oauth2.middleware)
     app.add_routes(
         [
+            # 2.4 Authorization: OAuth 2.0 (client credentials)
+            web.post("/oauth2/token", oauth2.token),
+            web.get(
+                "/.well-known/oauth-authorization-server",
+                oauth2.metadata,
+                allow_head=False,
+            ),
+            # 3.2 Issuing
             web.get(ISSUER, issuer.describe_issuer, allow_head=False),
             web.post(ISSUER + "/credentials/issue", issuer.issue_credential),
             web.get(
                 ISSUER + "/credentials/{id:.+}", issuer.get_credential, allow_head=False
             ),
             web.delete(ISSUER + "/credentials/{id:.+}", issuer.delete_credential),
+            # 3.3 Verifying
             web.post(VERIFIER + "/credentials/verify", verifier.verify_credential),
             web.post(VERIFIER + "/presentations/verify", verifier.verify_presentation),
             web.post(VERIFIER + "/challenges", verifier.create_challenge),
+            # 3.5 Presenting
+            web.post(HOLDER + "/credentials/derive", holder.derive_credential),
+            web.post(HOLDER + "/presentations", holder.create_presentation),
+            web.get(
+                HOLDER + "/presentations", holder.get_presentations, allow_head=False
+            ),
+            web.get(
+                HOLDER + "/presentations/{id:.+}",
+                holder.get_presentation,
+                allow_head=False,
+            ),
+            web.delete(HOLDER + "/presentations/{id:.+}", holder.delete_presentation),
+            # 3.6 Workflows and Exchanges
+            web.post("/workflows", workflows.create_workflow),
+            web.get(WORKFLOW, workflows.get_workflow, allow_head=False),
+            web.post(WORKFLOW + "/exchanges", workflows.create_exchange),
+            web.get(EXCHANGE, workflows.get_exchange_state, allow_head=False),
+            web.post(EXCHANGE, workflows.participate),
+            web.get(
+                EXCHANGE + "/protocols",
+                workflows.get_exchange_protocols,
+                allow_head=False,
+            ),
+            web.get(
+                EXCHANGE + "/request", workflows.get_current_request, allow_head=False
+            ),
+            web.post(
+                EXCHANGE + "/invite-request/response",
+                workflows.invite_request_response,
+            ),
+            web.post("/callbacks/{localCallbackId}", coordinator.receive_callback),
+            # 3.7 Initiating Interactions
+            web.post("/interactions", coordinator.create_interaction),
+            web.get(
+                "/interactions/{interactionId}",
+                coordinator.get_interaction,
+                allow_head=False,
+            ),
+            # Appendix E Status
             web.post(STATUS + "/status-lists", status.create_status_list),
             web.get(
                 STATUS + "/status-lists/{id}", status.get_status_list, allow_head=False
@@ -39,183 +94,3 @@ def register(app: web.Application) -> None:
             web.post(STATUS + "/credentials/status", status.update_status),
         ]
     )
-
-
-async def derive_credential(request: web.Request) -> web.Response:
-    """Derive a credential.
-
-    POST /credentials/derive
-    Spec: 3.5.1 Derive Credential
-    https://www.w3.org/TR/vcalm/#derive-credential
-    """
-    raise NotImplementedError
-
-
-async def create_presentation(request: web.Request) -> web.Response:
-    """Create a presentation.
-
-    POST /presentations
-    Spec: 3.5.2 Create Presentation
-    https://www.w3.org/TR/vcalm/#create-presentation
-    """
-    raise NotImplementedError
-
-
-async def get_presentations(request: web.Request) -> web.Response:
-    """Get presentations.
-
-    GET /presentations
-    Spec: 3.5.3 Get Presentations
-    https://www.w3.org/TR/vcalm/#get-presentations
-    """
-    raise NotImplementedError
-
-
-async def get_presentation(request: web.Request) -> web.Response:
-    """Get a specific presentation.
-
-    GET /presentations/{id}
-    Spec: 3.5.4 Get a Specific Presentation
-    https://www.w3.org/TR/vcalm/#get-a-specific-presentation
-    """
-    raise NotImplementedError
-
-
-async def delete_presentation(request: web.Request) -> web.Response:
-    """Delete a specific presentation.
-
-    DELETE /presentations/{id}
-    Spec: 3.5.5 Delete a Specific Presentation
-    https://www.w3.org/TR/vcalm/#delete-a-specific-presentation
-    """
-    raise NotImplementedError
-
-
-async def create_workflow(request: web.Request) -> web.Response:
-    """Create a workflow.
-
-    POST /workflows
-    Spec: 3.6.1 Create Workflow
-    https://www.w3.org/TR/vcalm/#create-workflow
-    """
-    raise NotImplementedError
-
-
-async def get_workflow_configuration(request: web.Request) -> web.Response:
-    """Get a workflow's configuration.
-
-    GET /workflows/{localWorkflowId}
-    Spec: 3.6.2 Get Workflow Configuration
-    https://www.w3.org/TR/vcalm/#get-workflow-configuration
-    """
-    raise NotImplementedError
-
-
-async def create_exchange(request: web.Request) -> web.Response:
-    """Create an exchange.
-
-    POST /workflows/{localWorkflowId}/exchanges
-    Spec: 3.6.3 Create Exchange
-    https://www.w3.org/TR/vcalm/#create-exchange
-    """
-    raise NotImplementedError
-
-
-async def get_exchange_protocols(request: web.Request) -> web.Response:
-    """Get the protocols an exchange supports.
-
-    GET /workflows/{localWorkflowId}/exchanges/{localExchangeId}/protocols
-    Spec: 3.6.4 Get Exchange Protocols
-    https://www.w3.org/TR/vcalm/#get-exchange-protocols
-    """
-    raise NotImplementedError
-
-
-async def get_current_exchange_vpr(request: web.Request) -> web.Response:
-    """Get the exchange's current verifiable presentation request.
-
-    GET /workflows/{localWorkflowId}/exchanges/{localExchangeId}/request
-    Spec: 3.6.5 Get Current Exchange VPR
-    https://www.w3.org/TR/vcalm/#get-current-exchange-vpr
-    """
-    raise NotImplementedError
-
-
-async def participate_in_exchange(request: web.Request) -> web.Response:
-    """Participate in an exchange.
-
-    POST /workflows/{localWorkflowId}/exchanges/{localExchangeId}
-    Spec: 3.6.6 Participate in an Exchange
-    https://www.w3.org/TR/vcalm/#participate-in-an-exchange
-    """
-    raise NotImplementedError
-
-
-async def get_exchange_state(request: web.Request) -> web.Response:
-    """Get an exchange's state.
-
-    GET /workflows/{localWorkflowId}/exchanges/{localExchangeId}
-    Spec: 3.6.7 Get Exchange State
-    https://www.w3.org/TR/vcalm/#get-exchange-state
-    """
-    raise NotImplementedError
-
-
-async def exchange_step_callback(request: web.Request) -> web.Response:
-    """Receive an exchange step callback.
-
-    POST /callbacks/{localCallbackId}
-    Spec: 3.6.8 Exchange Step Callbacks
-    https://www.w3.org/TR/vcalm/#exchange-step-callbacks
-    """
-    raise NotImplementedError
-
-
-async def get_interaction(request: web.Request) -> web.Response:
-    """Get the protocols for an interaction URL.
-
-    GET /interactions/{interactionId}
-    Spec: 3.7.1 Interaction URL Format
-    https://www.w3.org/TR/vcalm/#interaction-url-format
-    """
-    raise NotImplementedError
-
-
-async def invite_request_response(request: web.Request) -> web.Response:
-    """Respond to an invite request.
-
-    POST /{inviteId}/invite-request/response
-    Spec: 3.7.5 inviteRequest Interaction Protocol
-    https://www.w3.org/TR/vcalm/#inviterequest-interaction-protocol
-    """
-    raise NotImplementedError
-
-
-async def create_status_list(request: web.Request) -> web.Response:
-    """Create a status list.
-
-    POST /status-lists
-    Spec: E.1 Create Status List
-    https://www.w3.org/TR/vcalm/#create-status-list
-    """
-    raise NotImplementedError
-
-
-async def get_status_list(request: web.Request) -> web.Response:
-    """Get a status list.
-
-    GET /status-lists/{id}
-    Spec: E.2 Get Status List
-    https://www.w3.org/TR/vcalm/#get-status-list
-    """
-    raise NotImplementedError
-
-
-async def update_status(request: web.Request) -> web.Response:
-    """Update a credential's status.
-
-    POST /credentials/status
-    Spec: E.3 Update Status
-    https://www.w3.org/TR/vcalm/#update-status
-    """
-    raise NotImplementedError

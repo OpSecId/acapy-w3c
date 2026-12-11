@@ -150,23 +150,29 @@ async def list_credential(request: web.Request, instance, record: dict) -> dict:
 
 
 async def allocate(
-    request: web.Request, status_id: str, purpose: str, credential_id=None
+    request: web.Request,
+    status_id: str,
+    purpose: str,
+    credential_id=None,
+    allocator=None,
 ) -> dict:
     """A BitstringStatusListEntry for a new credential.
 
     The index is random within the list (2.1: "Implementations SHOULD assign
     indexes randomly"), not one already assigned. A full list is replaced by
-    a new one.
+    a new one. ``allocator`` names the index-allocation context (VCALM E.1
+    indexAllocator); without one the default context is used.
     """
     instance = instance_of(request, status_id)
     store = http.store(request)
-    allocator_key = f"{instance.id}/{DEFAULT_ALLOCATOR}/{purpose}"
+    allocator = allocator or DEFAULT_ALLOCATOR
+    allocator_key = f"{instance.id}/{allocator}/{purpose}"
     current = await store.get(ALLOCATORS, allocator_key)
     record = None
     if current is not None:
         record = await store.get(LISTS, record_key(instance, current["list"]))
     if record is None or len(record["allocated"]) >= algorithms.MIN_ENTRIES:
-        record = await create_list(request, instance, purpose)
+        record = await create_list(request, instance, purpose, allocator=allocator)
         await store.put(ALLOCATORS, allocator_key, {"list": record["id"]})
     taken = set(record["allocated"])
     index = secrets.randbelow(algorithms.MIN_ENTRIES)
@@ -288,6 +294,23 @@ def check_update(body: dict) -> dict:
     return wanted
 
 
+def check_allocator(body: dict, record: dict) -> None:
+    """The update names the allocation context of the entry's list, if any.
+
+    VCALM E.1: "If an indexAllocator is supplied at list creation (or when
+    indices are first assigned at issuance), subsequent status updates that
+    depend on that allocation state MUST reuse the same indexAllocator value
+    unless the implementation can unambiguously infer a single default
+    allocator." An update that names another allocator is refused.
+    """
+    if "indexAllocator" not in body:
+        return
+    if body["indexAllocator"] != record.get("indexAllocator", DEFAULT_ALLOCATOR):
+        raise BadRequest(
+            "indexAllocator is not the allocator of the credential's status list"
+        )
+
+
 @handler
 async def update_status(request: web.Request) -> web.Response:
     """Update the status of an issued credential.
@@ -314,10 +337,15 @@ async def update_status(request: web.Request) -> web.Response:
             status=404,
             title="Not Found",
         )
+    records = {}
+    for entry in matches:
+        list_id = entry["statusListCredential"].rsplit("/", 1)[-1]
+        records[list_id] = await store.get(LISTS, record_key(instance, list_id))
+        check_allocator(body, records[list_id])
     for entry in matches:
         list_id = entry["statusListCredential"].rsplit("/", 1)[-1]
         name = record_key(instance, list_id)
-        record = await store.get(LISTS, name)
+        record = records[list_id]
         index = entry["statusListIndex"]
         value = 1 if body["status"] else 0
         # 2.1 revocation: "This status is not reversible."

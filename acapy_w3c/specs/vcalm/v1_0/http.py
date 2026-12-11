@@ -23,15 +23,35 @@ JSON = "application/json"
 STORE_KEY = web.AppKey("vcalm_store_memory", MemoryBackend)
 
 
-class BadRequest(Exception):
-    """A request the endpoint refuses with 400."""
+# VCALM 3.8: "https://www.w3.org/TR/vcalm#UNKNOWN_OPTION_PROVIDED: An option
+# that is unknown to the implementation was provided to the API call."
+UNKNOWN_OPTION_PROVIDED = "https://www.w3.org/TR/vcalm#UNKNOWN_OPTION_PROVIDED"
+# RFC 9457 4.2.1: "about:blank ... the problem has no additional semantics
+# beyond that of the HTTP status code"
+ABOUT_BLANK = "about:blank"
 
-    def __init__(self, detail: str, *, status: int = 400, title: str = "Bad Request"):
+
+class BadRequest(Exception):
+    """A request the endpoint refuses with a 4xx (400 by default)."""
+
+    def __init__(
+        self,
+        detail: str,
+        *,
+        status: int = 400,
+        title: str = "Bad Request",
+        type: str = ABOUT_BLANK,
+    ):
         """Create the error."""
         super().__init__(detail)
         self.detail = detail
         self.status = status
         self.title = title
+        self.type = type
+
+    def problem(self) -> dict:
+        """The RFC 9457 problem details map."""
+        return {"type": self.type, "title": self.title, "detail": self.detail}
 
 
 def json_response(body, status: int = 200) -> web.Response:
@@ -43,15 +63,15 @@ def json_response(body, status: int = 200) -> web.Response:
     )
 
 
-def problem_response(status: int, title: str, detail: str, **extra) -> web.Response:
-    """An RFC 9457 problem details body (VCALM 3.8 Error Handling)."""
-    body = {
-        "type": f"https://www.w3.org/TR/vcalm/#{title.replace(' ', '_').upper()}",
-        "title": title,
-        "detail": detail,
-        **extra,
-    }
-    return json_response(body, status)
+def problem_response(error: BadRequest) -> web.Response:
+    """An RFC 9457 problem details body.
+
+    VCALM 3.8: "The type key MUST be present and its value MUST be a URL".
+    VCALM 2.4 requires the application/json media type for every body, so it
+    is used rather than application/problem+json.
+    """
+    body = {**error.problem(), "status": error.status}
+    return json_response(body, error.status)
 
 
 async def read_json(request: web.Request, *, allow_empty: bool = False) -> dict:
@@ -73,13 +93,15 @@ async def read_json(request: web.Request, *, allow_empty: bool = False) -> dict:
     return body
 
 
-def only_keys(value: dict, allowed: set[str], where: str) -> None:
-    """Refuse keys an endpoint does not understand."""
+def only_keys(value: dict, allowed: set[str], where: str, *, option=False) -> None:
+    """Refuse keys an endpoint does not understand (VCALM 2.4)."""
     unknown = sorted(set(value) - allowed)
     if unknown:
         raise BadRequest(
             f"{where} has properties this endpoint does not understand: "
-            + ", ".join(unknown)
+            + ", ".join(unknown),
+            title="UNKNOWN_OPTION_PROVIDED" if option else "Bad Request",
+            type=UNKNOWN_OPTION_PROVIDED if option else ABOUT_BLANK,
         )
 
 
@@ -90,7 +112,7 @@ def options_of(body: dict, allowed: set[str]) -> dict:
         options = {}
     if not isinstance(options, dict):
         raise BadRequest("options is not an object")
-    only_keys(options, allowed, "options")
+    only_keys(options, allowed, "options", option=True)
     return options
 
 
@@ -117,7 +139,7 @@ def handler(function):
         try:
             return await function(request)
         except BadRequest as error:
-            return problem_response(error.status, error.title, error.detail)
+            return problem_response(error)
 
     wrapper.__name__ = function.__name__
     wrapper.__doc__ = function.__doc__

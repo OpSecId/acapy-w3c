@@ -37,10 +37,19 @@ variables as a fallback:
   cryptosuites, two proofs per credential) and ``status`` (eddsa-rdfc-2022,
   with a revocation BitstringStatusListEntry). An instance with ``status:
   {"service": <status instance id>, "statusPurposes": [...]}`` adds one
-  status entry per purpose.
+  status entry per purpose; ``status.indexAllocator`` names the
+  index-allocation context of those entries (VCALM E.1).
 - ``statuses``: VCALM status instances, a list of objects with ``id`` and
   ``issuer`` (the issuer instance whose key signs the status list
   credentials). Default: ``default``, signed by ``status``.
+- ``holders``: VCALM holder instances, a list of objects with ``id``.
+  Default: ``default``.
+- ``workflow_issuer``: the issuer instance that VCALM workflows issue
+  credentials with. Default ``rdfc``.
+- ``oauth2``: OAuth 2.0 for the VCALM endpoints: ``required`` (a Bearer
+  token is needed on coordinator endpoints), ``clients`` (objects with
+  ``client_id``, ``client_secret_sha256`` and ``scopes``) and
+  ``token_lifetime`` in seconds. See ``specs/vcalm/v1_0/oauth2.py``.
 
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
@@ -92,6 +101,9 @@ class Config:
     base_url: str | None = None
     issuers: tuple = ()
     statuses: tuple = ()
+    holders: tuple = ()
+    workflow_issuer: str = "rdfc"
+    oauth2: dict | None = None
 
     @property
     def public_url(self) -> str:
@@ -161,6 +173,9 @@ class Config:
             base_url=(value("base_url", "ACAPY_W3C_BASE_URL") or None),
             issuers=tuple(section.get("issuers") or ()),
             statuses=tuple(section.get("statuses") or ()),
+            holders=tuple(section.get("holders") or ()),
+            workflow_issuer=str(section.get("workflow_issuer") or "rdfc"),
+            oauth2=section.get("oauth2") or None,
         )
 
 
