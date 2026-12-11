@@ -521,7 +521,6 @@ const link = (href, text) => el('a', {href, target: '_blank', rel: 'noopener', t
 const ICONS = {
   copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
-  system: ['M4 5h16v11H4z', 'M9 20h6', 'M12 16v4'],
   light: ['M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M12 2v2', 'M12 20v2', 'M4.9 4.9l1.4 1.4',
     'M17.7 17.7l1.4 1.4', 'M2 12h2', 'M20 12h2', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4'],
   dark: ['M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'],
@@ -542,38 +541,28 @@ function icon(name) {
   return svg;
 }
 
-// ---- Theme switch: System -> Light -> Dark. "System" follows the OS
-// (no data-theme); a choice is saved and applied by the script in <head>.
-const THEMES = ['system', 'light', 'dark'];
-const THEME_NAMES = {system: 'System', light: 'Light', dark: 'Dark'};
-const nextTheme = theme => THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-function currentTheme() {
-  return document.documentElement.dataset.theme || 'system';
+// ---- Theme toggle: light <-> dark. With no saved choice the page follows
+// the OS (no data-theme); a click saves the other theme, which the script
+// in <head> applies on later visits.
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function shownTheme() {
+  return document.documentElement.dataset.theme || (systemDark.matches ? 'dark' : 'light');
 }
 function showTheme() {
   const button = document.getElementById('theme');
-  const theme = currentTheme();
+  const theme = shownTheme();
+  const other = theme === 'dark' ? 'light' : 'dark';
   button.replaceChildren(icon(theme));
-  button.setAttribute('aria-label',
-    `Theme: ${THEME_NAMES[theme]}. Switch to ${THEME_NAMES[nextTheme(theme)]}`);
-  button.title = `Theme: ${THEME_NAMES[theme]}`;
+  button.setAttribute('aria-label', `Switch to ${other} theme`);
+  button.title = `Switch to ${other} theme`;
 }
 document.getElementById('theme').addEventListener('click', () => {
-  const next = nextTheme(currentTheme());
-  if(next === 'system') {
-    delete document.documentElement.dataset.theme;
-  } else {
-    document.documentElement.dataset.theme = next;
-  }
-  try {
-    if(next === 'system') {
-      localStorage.removeItem('theme');
-    } else {
-      localStorage.setItem('theme', next);
-    }
-  } catch {}
+  const next = shownTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch {}
   showTheme();
 });
+systemDark.addEventListener('change', showTheme);
 showTheme();
 
 // ---- Shared utilities: clipboard, truncation, copyable values
