@@ -5,16 +5,31 @@ Values come from the ``acapy_w3c`` section of ``--plugin-config`` (or
 variables as a fallback:
 
 - ``host`` or ``ACAPY_W3C_HOST``: interface the public server listens on.
+  Default ``0.0.0.0``.
 - ``port`` or ``ACAPY_W3C_PORT``: port the public server listens on.
+  Default ``8080``.
+- ``tls_cert`` or ``ACAPY_W3C_TLS_CERT``: path to a PEM certificate chain.
+- ``tls_key`` or ``ACAPY_W3C_TLS_KEY``: path to the PEM private key of that
+  certificate.
+
+With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
+it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
+Resolution HTTPS binding requires TLS (DID Resolution 9.1).
 """
 
+import os
 from dataclasses import dataclass
 
 from acapy_agent.config.base import BaseSettings
 
+PLUGIN_CONFIG_KEY = "plugin_config"
 PLUGIN_CONFIG_SECTION = "acapy_w3c"
 HOST_ENV = "ACAPY_W3C_HOST"
 PORT_ENV = "ACAPY_W3C_PORT"
+TLS_CERT_ENV = "ACAPY_W3C_TLS_CERT"
+TLS_KEY_ENV = "ACAPY_W3C_TLS_KEY"
+DEFAULT_HOST = "0.0.0.0"
+DEFAULT_PORT = 8080
 
 
 @dataclass(frozen=True)
@@ -23,8 +38,32 @@ class Config:
 
     host: str
     port: int
+    tls_cert: str | None = None
+    tls_key: str | None = None
+
+    @property
+    def tls(self) -> bool:
+        """Whether the server serves HTTPS."""
+        return bool(self.tls_cert and self.tls_key)
 
     @classmethod
     def from_settings(cls, settings: BaseSettings) -> "Config":
         """Read the configuration from ACA-Py settings and the environment."""
-        raise NotImplementedError
+        section = (settings.get(PLUGIN_CONFIG_KEY) or {}).get(PLUGIN_CONFIG_SECTION) or {}
+
+        def value(key: str, env: str, default=None):
+            found = section.get(key)
+            return found if found is not None else os.getenv(env, default)
+
+        tls_cert = value("tls_cert", TLS_CERT_ENV)
+        tls_key = value("tls_key", TLS_KEY_ENV)
+        if bool(tls_cert) != bool(tls_key):
+            raise ValueError(
+                f"{PLUGIN_CONFIG_SECTION}: set both tls_cert and tls_key, or neither"
+            )
+        return cls(
+            host=str(value("host", HOST_ENV, DEFAULT_HOST)),
+            port=int(value("port", PORT_ENV, DEFAULT_PORT)),
+            tls_cert=tls_cert or None,
+            tls_key=tls_key or None,
+        )

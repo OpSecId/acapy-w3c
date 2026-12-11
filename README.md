@@ -4,8 +4,8 @@ An [ACA-Py](https://github.com/openwallet-foundation/acapy) plugin that
 implements W3C specifications: DID Resolution and the Verifiable
 Credentials family.
 
-> **Status:** scaffold only. The package layout, configuration names and
-> stubs are in place; no algorithm or endpoint is implemented yet.
+> **Status:** DID Resolution is implemented for did:key (`GET
+> /1.0/identifiers/{did}`). Every other specification is still a stub.
 
 ## Description
 
@@ -66,13 +66,21 @@ are the fallback.
 | Setting | Environment variable | Description |
 |---|---|---|
 | `host` | `ACAPY_W3C_HOST` | Interface the public server listens on |
-| `port` | `ACAPY_W3C_PORT` | Port the public server listens on |
+| `port` | `ACAPY_W3C_PORT` | Port the public server listens on (default `8080`) |
+| `tls_cert` | `ACAPY_W3C_TLS_CERT` | PEM certificate chain; with `tls_key`, the server serves HTTPS |
+| `tls_key` | `ACAPY_W3C_TLS_KEY` | PEM private key of `tls_cert` |
+
+Without `tls_cert` and `tls_key` the server serves plain HTTP. The DID
+Resolution HTTPS binding requires TLS (9.1), so terminate TLS in front of
+it, or set both.
 
 ```yaml
 # --plugin-config plugin-config.yml
 acapy_w3c:
   host: 0.0.0.0
   port: 8080
+  # tls_cert: /path/to/cert.pem
+  # tls_key: /path/to/key.pem
 ```
 
 All specifications share one server and one configuration section.
