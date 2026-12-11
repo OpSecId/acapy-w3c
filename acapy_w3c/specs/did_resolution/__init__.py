@@ -1,0 +1,17 @@
+"""Decentralized Identifier Resolution (DID Resolution).
+
+Spec: https://www.w3.org/TR/did-resolution/
+
+Load this spec on its own with ``--plugin acapy_w3c.specs.did_resolution``.
+"""
+
+from acapy_agent.config.injection_context import InjectionContext
+
+from . import v1_0
+
+CURRENT_VERSION = v1_0
+
+
+async def setup(context: InjectionContext):
+    """Set up the current version of DID Resolution."""
+    await CURRENT_VERSION.setup(context)

@@ -1,0 +1,31 @@
+label: acapy-w3c
+
+admin: [0.0.0.0, 3001]
+admin-insecure-mode: false
+admin-api-key: change-me
+
+inbound-transport:
+  - [http, 0.0.0.0, 3000]
+outbound-transport: http
+endpoint:
+  - http://localhost:3000
+
+no-ledger: true
+
+# Local wallet inside the container. The key is a placeholder for local
+# development; set your own for anything else.
+wallet-type: askar
+wallet-name: acapy-w3c
+wallet-key: change-me
+auto-provision: true
+
+plugin:
+  - acapy_w3c
+
+# Public server for the W3C endpoints, for example
+# GET http://localhost:8080/1.0/identifiers/{did}
+plugin-config-value:
+  - acapy_w3c.host=0.0.0.0
+  - acapy_w3c.port=8080
+
+log-level: info
