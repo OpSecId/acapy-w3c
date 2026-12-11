@@ -49,6 +49,8 @@ class ResolutionOptions(SpecModel):
     accept: str | None = None
     version_id: str | None = None
     version_time: str | None = None
+    # Security Considerations, Caching: "true" or "false"
+    no_cache: str | None = None
 
     def names(self) -> set[str]:
         """The spec names of the options that were given."""

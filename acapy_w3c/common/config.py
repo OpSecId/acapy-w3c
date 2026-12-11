@@ -11,13 +11,31 @@ variables as a fallback:
 - ``tls_cert`` or ``ACAPY_W3C_TLS_CERT``: path to a PEM certificate chain.
 - ``tls_key`` or ``ACAPY_W3C_TLS_KEY``: path to the PEM private key of that
   certificate.
+- ``cache_max_ttl`` or ``ACAPY_W3C_CACHE_MAX_TTL``: longest time, in seconds,
+  a fetched file (such as a did:webvh log) stays cached. Default 3600.
+- ``cache_negative_ttl`` or ``ACAPY_W3C_CACHE_NEGATIVE_TTL``: how long, in
+  seconds, a failed fetch stays cached. Default 60.
+- ``cache_max_entries`` or ``ACAPY_W3C_CACHE_MAX_ENTRIES``: most cached files
+  kept. Default 1000.
+- ``max_fetch_bytes`` or ``ACAPY_W3C_MAX_FETCH_BYTES``: largest file fetched.
+  Default 5 MiB.
+- ``allow_private_hosts`` or ``ACAPY_W3C_ALLOW_PRIVATE_HOSTS``: also fetch
+  DID files from loopback, private and other non-public addresses (``true``
+  or ``false``). Default false; for local testing only.
+- ``ui_title`` or ``ACAPY_W3C_UI_TITLE``: name shown on the resolver page.
+  Default ``DID Resolver``.
+- ``ui_tagline`` or ``ACAPY_W3C_UI_TAGLINE``: line under the name.
+- ``ui_accent`` or ``ACAPY_W3C_UI_ACCENT``: brand color of the resolver page,
+  as ``#rrggbb``. Other values are ignored with a warning.
 
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
 Resolution HTTPS binding requires TLS (DID Resolution 9.1).
 """
 
+import logging
 import os
+import re
 from dataclasses import dataclass
 
 from acapy_agent.config.base import BaseSettings
@@ -30,6 +48,15 @@ TLS_CERT_ENV = "ACAPY_W3C_TLS_CERT"
 TLS_KEY_ENV = "ACAPY_W3C_TLS_KEY"
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8080
+DEFAULT_CACHE_MAX_TTL = 3600
+DEFAULT_CACHE_NEGATIVE_TTL = 60
+DEFAULT_CACHE_MAX_ENTRIES = 1000
+DEFAULT_MAX_FETCH_BYTES = 5 * 1024 * 1024
+DEFAULT_UI_TITLE = "DID Resolver"
+DEFAULT_UI_TAGLINE = "Resolve a DID and inspect the result"
+ACCENT_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -40,6 +67,14 @@ class Config:
     port: int
     tls_cert: str | None = None
     tls_key: str | None = None
+    cache_max_ttl: int = DEFAULT_CACHE_MAX_TTL
+    cache_negative_ttl: int = DEFAULT_CACHE_NEGATIVE_TTL
+    cache_max_entries: int = DEFAULT_CACHE_MAX_ENTRIES
+    max_fetch_bytes: int = DEFAULT_MAX_FETCH_BYTES
+    allow_private_hosts: bool = False
+    ui_title: str = DEFAULT_UI_TITLE
+    ui_tagline: str = DEFAULT_UI_TAGLINE
+    ui_accent: str | None = None
 
     @property
     def tls(self) -> bool:
@@ -66,4 +101,57 @@ class Config:
             port=int(value("port", PORT_ENV, DEFAULT_PORT)),
             tls_cert=tls_cert or None,
             tls_key=tls_key or None,
+            cache_max_ttl=int(
+                value("cache_max_ttl", "ACAPY_W3C_CACHE_MAX_TTL", DEFAULT_CACHE_MAX_TTL)
+            ),
+            cache_negative_ttl=int(
+                value(
+                    "cache_negative_ttl",
+                    "ACAPY_W3C_CACHE_NEGATIVE_TTL",
+                    DEFAULT_CACHE_NEGATIVE_TTL,
+                )
+            ),
+            cache_max_entries=int(
+                value(
+                    "cache_max_entries",
+                    "ACAPY_W3C_CACHE_MAX_ENTRIES",
+                    DEFAULT_CACHE_MAX_ENTRIES,
+                )
+            ),
+            max_fetch_bytes=int(
+                value(
+                    "max_fetch_bytes",
+                    "ACAPY_W3C_MAX_FETCH_BYTES",
+                    DEFAULT_MAX_FETCH_BYTES,
+                )
+            ),
+            allow_private_hosts=flag(
+                value("allow_private_hosts", "ACAPY_W3C_ALLOW_PRIVATE_HOSTS", False)
+            ),
+            ui_title=str(value("ui_title", "ACAPY_W3C_UI_TITLE", DEFAULT_UI_TITLE)),
+            ui_tagline=str(
+                value("ui_tagline", "ACAPY_W3C_UI_TAGLINE", DEFAULT_UI_TAGLINE)
+            ),
+            ui_accent=accent(value("ui_accent", "ACAPY_W3C_UI_ACCENT")),
         )
+
+
+def flag(value) -> bool:
+    """A boolean setting: true for True or "true", "1", "yes" (any case)."""
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("true", "1", "yes")
+
+
+def accent(color) -> str | None:
+    """The color if it is ``#rrggbb``; otherwise None, with a warning."""
+    if not color:
+        return None
+    if ACCENT_PATTERN.fullmatch(str(color)):
+        return str(color).lower()
+    LOGGER.warning(
+        "%s: ui_accent %r is not a #rrggbb color; using the default",
+        PLUGIN_CONFIG_SECTION,
+        color,
+    )
+    return None

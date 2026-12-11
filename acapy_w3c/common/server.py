@@ -21,6 +21,13 @@ from .config import Config
 
 LOGGER = logging.getLogger(__name__)
 
+# The ACA-Py root profile, set on the app at startup, so handlers can open
+# storage sessions (for example the fetch cache in Askar)
+PROFILE_KEY = web.AppKey("profile", Profile)
+
+# The plugin configuration, set on the app at startup
+CONFIG_KEY = web.AppKey("config", Config)
+
 
 @dataclass
 class PublicServer:
@@ -46,9 +53,10 @@ def public_app(context: InjectionContext) -> web.Application:
         else:
 
             async def on_startup(profile: Profile, event: Event):
-                server.runner = await start(
-                    Config.from_settings(profile.settings), server.app
-                )
+                config = Config.from_settings(profile.settings)
+                server.app[PROFILE_KEY] = profile
+                server.app[CONFIG_KEY] = config
+                server.runner = await start(config, server.app)
 
             async def on_shutdown(profile: Profile, event: Event):
                 if server.runner is not None:

@@ -4,8 +4,11 @@ An [ACA-Py](https://github.com/openwallet-foundation/acapy) plugin that
 implements W3C specifications: DID Resolution and the Verifiable
 Credentials family.
 
-> **Status:** DID Resolution is implemented for did:key (`GET
-> /1.0/identifiers/{did}`). Every other specification is still a stub.
+> **Status:** DID Resolution is implemented for did:key, did:jwk, did:web
+> and did:webvh (`GET
+> /1.0/identifiers/{did}`), with a small resolver page at `GET /` on the same
+> server. `GET /{did}` with `Accept: application/did-resolution` is a shortcut
+> for the same endpoint. Every other specification is still a stub.
 
 ## Description
 
@@ -43,7 +46,26 @@ Supported DID methods for DID Resolution:
 
 | Method | Spec |
 |---|---|
-| `did:key` | [did:key method](https://w3c-ccg.github.io/did-key-spec/) |
+| `did:key` | [did:key method](https://w3c-ccg.github.io/did-key-spec/). Key types: Ed25519 (with derived X25519 key agreement), X25519, Ed448, P-256, P-384, P-521, secp256k1, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA-SHA2-128s and BLS12-381 G2. Post-quantum keys use the form from [did-key-spec PR #78](https://github.com/w3c-ccg/did-key-spec/pull/78) (still open): base64url multibase (`u`) and the `#vm` fragment; a `z` form PQ DID is rejected as invalidDid. |
+| `did:jwk` | [did:jwk method](https://github.com/quartzjer/did-jwk/blob/main/spec.md). The JWK is decoded from strict unpadded base64url and must have `kty`; a JWK with private key members (`d`, `k`, RSA private members, `priv`) is `INVALID_DID`. `use: "sig"` leaves out `keyAgreement`; `use: "enc"` gives `keyAgreement` only. |
+| `did:web` | [did:web method](https://w3c-ccg.github.io/did-method-web/). Fetches `did.json` over HTTPS through the same cache as did:webvh. A document whose `id` is not the DID is `INVALID_DID_DOCUMENT`; a missing document is `NOT_FOUND`. Only the `accept` option is supported. |
+| `did:webvh` | [did:webvh method](https://identity.foundation/didwebvh/) v1.0, through [didwebvh-py](https://github.com/decentralized-identity/didwebvh-py). Logs of earlier method versions (such as `did:webvh:0.5`) are answered with `INVALID_DID`. |
+
+did:webvh resolution fetches the DID's log (`did.jsonl`) and, when the DID
+uses witnesses, its witness file. Fetched files are cached in the agent's
+wallet (Askar), so repeated resolutions of a DID, for any version, reuse one
+fetch. A file is kept for the DID's `ttl` parameter, at most
+`cache_max_ttl`; a failed fetch is kept for `cache_negative_ttl`.
+Concurrent requests for one file share a fetch. The `noCache=true` option is
+refused with `FEATURE_NOT_SUPPORTED`, as DID Resolution allows for resolvers
+that do not let clients bypass their cache.
+
+DID files (did:web and did:webvh) are fetched only from public addresses:
+a host that resolves to a loopback, private, link-local or other non-public
+address is refused, and the connection is made to the address that was
+checked. Redirects are not followed. Both failures are answered with
+`NOT_FOUND`. Set `allow_private_hosts` to fetch from private hosts in a
+test setup.
 
 ## Configuration
 
@@ -69,6 +91,14 @@ are the fallback.
 | `port` | `ACAPY_W3C_PORT` | Port the public server listens on (default `8080`) |
 | `tls_cert` | `ACAPY_W3C_TLS_CERT` | PEM certificate chain; with `tls_key`, the server serves HTTPS |
 | `tls_key` | `ACAPY_W3C_TLS_KEY` | PEM private key of `tls_cert` |
+| `cache_max_ttl` | `ACAPY_W3C_CACHE_MAX_TTL` | Longest time a fetched file stays cached, in seconds (default `3600`) |
+| `cache_negative_ttl` | `ACAPY_W3C_CACHE_NEGATIVE_TTL` | How long a failed fetch stays cached, in seconds (default `60`) |
+| `cache_max_entries` | `ACAPY_W3C_CACHE_MAX_ENTRIES` | Most cached files kept (default `1000`) |
+| `max_fetch_bytes` | `ACAPY_W3C_MAX_FETCH_BYTES` | Largest file fetched, in bytes (default 5 MiB) |
+| `allow_private_hosts` | `ACAPY_W3C_ALLOW_PRIVATE_HOSTS` | Also fetch DID files from loopback, private and other non-public addresses (default `false`; for local testing only) |
+| `ui_title` | `ACAPY_W3C_UI_TITLE` | Name shown on the resolver page (default `DID Resolver`) |
+| `ui_tagline` | `ACAPY_W3C_UI_TAGLINE` | Line under the name on the resolver page |
+| `ui_accent` | `ACAPY_W3C_UI_ACCENT` | Brand color of the resolver page, as `#rrggbb`; every tint is derived from it |
 
 Without `tls_cert` and `tls_key` the server serves plain HTTP. The DID
 Resolution HTTPS binding requires TLS (9.1), so terminate TLS in front of
@@ -107,6 +137,8 @@ acapy_w3c/
         models.py           4.1-4.3, 7, 8: pydantic models
         methods/
           key.py            did:key driver
+          webvh.py          did:webvh driver (didwebvh-py)
+          webvh_cache.py    fetch cache in Askar
     vc_data_model/v2_0/     models.py, verification.py (7.1)
     vc_data_integrity/v1_0/ models.py, algorithms.py (4.2-4.6)
     vc_bitstring_status_list/v1_0/  models.py, algorithms.py (3.1-3.4)

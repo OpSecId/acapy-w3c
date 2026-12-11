@@ -4,10 +4,18 @@ Spec: 9.1 HTTP(S) Binding
 https://www.w3.org/TR/did-resolution/#bindings-https
 """
 
+import base64
+import hashlib
+import html
 import json
+import re
+from functools import lru_cache
+from pathlib import Path
 
 from aiohttp import web
 
+from ....common.config import Config
+from ....common.server import CONFIG_KEY, PROFILE_KEY
 from . import models
 from .models import ResolutionOptions, ResolutionResult
 from .resolve import parse_accept, resolve
@@ -17,6 +25,15 @@ from .resolve import parse_accept, resolve
 RESOLVE_PATH = "/1.0/identifiers/{did:.+}"
 
 DID_RESOLUTION_MEDIA_TYPE = "application/did-resolution"
+
+# A small resolver UI at the root of the public server. It calls RESOLVE_PATH
+# from the browser, so it shows exactly what the HTTP(S) binding returns.
+UI_PATH = "/"
+
+# Shortcut: GET /{did} with Accept: application/did-resolution resolves the
+# DID exactly as RESOLVE_PATH does. Any other Accept gets a 404.
+SHORTCUT_PATH = "/{did:did:.+}"
+UI_FILE = Path(__file__).parent / "static" / "index.html"
 
 # 9.1 (5): error type -> HTTP status code. A type not in the table gets 500.
 ERROR_STATUS_CODES = {
@@ -56,7 +73,9 @@ async def resolve_did(request: web.Request) -> web.Response:
     except ValueError as error:
         result = ResolutionResult.failure(models.INVALID_OPTIONS, str(error))
     else:
-        result = await resolve(did, resolution_options)
+        result = await resolve(
+            did, resolution_options, profile=request.app.get(PROFILE_KEY)
+        )
 
     if result.error is not None:
         # 9.1 (5): the status code corresponds to the error type
@@ -80,6 +99,20 @@ async def resolve_did(request: web.Request) -> web.Response:
     )
 
 
+async def resolve_did_shortcut(request: web.Request) -> web.Response:
+    """Resolve ``GET /{did}`` when the client asks for a DID resolution result.
+
+    Only an Accept header ranking ``application/did-resolution`` first
+    enables it; the request is then handled by ``resolve_did``, so status
+    codes, headers and body are the same as for ``/1.0/identifiers/{did}``.
+    """
+    accept = request.headers.get("Accept", "").strip()
+    ranges = parse_accept(accept) if accept else []
+    if not ranges or ranges[0] != DID_RESOLUTION_MEDIA_TYPE:
+        raise web.HTTPNotFound()
+    return await resolve_did(request)
+
+
 def wants_resolution_result(accept: str) -> bool:
     """Whether the Accept header asks for the whole DID resolution result.
 
@@ -101,6 +134,67 @@ def json_response(body: dict, status: int, content_type: str) -> web.Response:
     )
 
 
+def ui_content_security_policy(html: str) -> str:
+    """A policy allowing only the page's own inline script and style, by hash."""
+
+    def hashes(tag: str) -> str:
+        blocks = re.findall(rf"<{tag}>(.*?)</{tag}>", html, re.S)
+        return " ".join(
+            "'sha256-"
+            + base64.b64encode(hashlib.sha256(block.encode()).digest()).decode()
+            + "'"
+            for block in blocks
+        )
+
+    return (
+        f"default-src 'none'; script-src {hashes('script')}; "
+        f"style-src {hashes('style')}; connect-src 'self'; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+
+
+UI_TEMPLATE = UI_FILE.read_text(encoding="utf-8")
+DEFAULT_CONFIG = Config(host="", port=0)
+
+
+@lru_cache(maxsize=8)
+def render_ui(title: str, tagline: str, accent: str | None) -> tuple[str, dict]:
+    """The UI page with the brand settings filled in, and its headers."""
+    brand = ""
+    if accent:
+        # Overrides the page's light-dark() accent pair; dark mode gets a
+        # lighter version of the brand color, for contrast on the dark greys
+        brand = (
+            f":root {{ --accent: light-dark({accent}, "
+            f"color-mix(in srgb, {accent} 65%, white)); }}"
+        )
+    page = (
+        UI_TEMPLATE.replace("{{title}}", html.escape(title))
+        .replace("{{tagline}}", html.escape(tagline))
+        .replace("/*{{brand}}*/", brand)
+    )
+    headers = {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": ui_content_security_policy(page),
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+    }
+    return page, headers
+
+
+async def resolver_ui(request: web.Request) -> web.Response:
+    """Serve the resolver UI page, branded from the plugin configuration."""
+    config = request.app.get(CONFIG_KEY) or DEFAULT_CONFIG
+    page, headers = render_ui(config.ui_title, config.ui_tagline, config.ui_accent)
+    return web.Response(text=page, headers=headers)
+
+
 def register(app: web.Application):
     """Add the DID Resolution routes to the public server's app."""
-    app.add_routes([web.get(RESOLVE_PATH, resolve_did, allow_head=False)])
+    app.add_routes(
+        [
+            web.get(RESOLVE_PATH, resolve_did, allow_head=False),
+            web.get(UI_PATH, resolver_ui),
+            web.get(SHORTCUT_PATH, resolve_did_shortcut, allow_head=False),
+        ]
+    )
