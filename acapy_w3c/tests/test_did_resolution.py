@@ -213,6 +213,8 @@ async def test_http_resolver_ui_default_brand(client):
     page = await rv.text()
     assert "<title>DID Resolver</title>" in page
     assert "<h1>DID Resolver</h1>" in page
+    # the logo and title link back to the landing page, without a DID query
+    assert '<a class="home" href="./"' in page
     assert "{{" not in page and "/*{{brand}}*/" not in page
     csp_hashes_match(page, rv.headers["Content-Security-Policy"])
 
@@ -229,8 +231,7 @@ async def test_http_resolver_ui_custom_brand():
     )
     assert "<title>DID Observer</title>" in page and "<h1>DID Observer</h1>" in page
     assert "<p>Watch DIDs, following" in page
-    # a light accent gets dark text
-    assert "--accent: #ffcc00; --on-accent: #04161b;" in page
+    assert ":root { --accent: #ffcc00; }" in page
     csp_hashes_match(page, rv.headers["Content-Security-Policy"])
 
 
@@ -248,11 +249,6 @@ def test_config_ui_accent_validation(monkeypatch, caplog):
     assert "not a #rrggbb color" in caplog.text
     monkeypatch.setenv("ACAPY_W3C_UI_ACCENT", "#0E8FA3")
     assert Config.from_settings({}).ui_accent == "#0e8fa3"
-
-
-def test_on_accent_contrast():
-    assert routes.on_accent("#ffffff") == "#04161b"
-    assert routes.on_accent("#0e8fa3") == "#ffffff"
 
 
 def test_config_from_plugin_config(monkeypatch):

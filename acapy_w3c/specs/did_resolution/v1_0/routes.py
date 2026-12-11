@@ -157,20 +157,13 @@ UI_TEMPLATE = UI_FILE.read_text(encoding="utf-8")
 DEFAULT_CONFIG = Config(host="", port=0)
 
 
-def on_accent(accent: str) -> str:
-    """Dark or white text, whichever reads better on the accent color."""
-    red, green, blue = (int(accent[i : i + 2], 16) / 255 for i in (1, 3, 5))
-    # Rec. 709 luma is close enough to choose between two text colors
-    return "#04161b" if 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.6 else "#ffffff"
-
-
 @lru_cache(maxsize=8)
 def render_ui(title: str, tagline: str, accent: str | None) -> tuple[str, dict]:
     """The UI page with the brand settings filled in, and its headers."""
     brand = ""
     if accent:
-        # Applies in light and dark mode: it comes after both theme blocks
-        brand = f":root {{ --accent: {accent}; --on-accent: {on_accent(accent)}; }}"
+        # Applies in light and dark mode: it overrides the light-dark() pair
+        brand = f":root {{ --accent: {accent}; }}"
     page = (
         UI_TEMPLATE.replace("{{title}}", html.escape(title))
         .replace("{{tagline}}", html.escape(tagline))

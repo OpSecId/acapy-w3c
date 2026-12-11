@@ -13,17 +13,18 @@ try {
 <style>
 /* Theme. Brand color: --accent (set by the server from ui_accent); every
    tint below is mixed from it, so one color rebrands the page. The accent
-   is kept for links, the active toggle, focus rings and the logo.
+   is kept for the logo, links, focus rings, selected toggles and chips, and
+   the short segment on the header rule.
    Colors are light-dark(light, dark) pairs that follow color-scheme: the
    system setting by default, or the visitor's choice via data-theme. */
 :root {
-  --bg: light-dark(#ffffff, #141517); --surface: light-dark(#ffffff, #1a1b1e);
-  --sunken: light-dark(#f7f8fa, #202125); --border: light-dark(#e4e7ec, #2c2e33);
-  --text: light-dark(#111827, #e6e7e9); --muted: light-dark(#5b6474, #9a9ea6);
-  --faint: light-dark(#8f97a5, #6c7079);
-  --accent: light-dark(#2563eb, #6b9cf5); --on-accent: light-dark(#ffffff, #0b1220);
-  --ok: light-dark(#15803d, #4cb782); --warn: light-dark(#b45309, #d4a24c);
-  --err: light-dark(#b91c1c, #e5676b);
+  --bg: light-dark(#e6e7e9, #2b2d31); --surface: light-dark(#f1f2f3, #33353a);
+  --sunken: light-dark(#e9eaec, #2e3034); --border: light-dark(#d3d5d9, #43464c);
+  --text: light-dark(#1f2328, #e4e5e7); --muted: light-dark(#4f5560, #a8acb3);
+  --faint: light-dark(#767c86, #8a8f98);
+  --accent: light-dark(#1d4ed8, #76a5f7);
+  --ok: light-dark(#136c34, #4cb782); --warn: light-dark(#94480a, #d4a24c);
+  --err: light-dark(#b91c1c, #f08085);
   --j-key: light-dark(#1e40af, #93b4f0); --j-str: light-dark(#166534, #9cc6a4);
   --j-num: light-dark(#9a3412, #d9b27c); --j-lit: light-dark(#6d28d9, #b9a6e8);
   --shadow: 0 1px 2px light-dark(rgb(16 24 40 / 0.04), transparent);
@@ -54,15 +55,20 @@ html { scrollbar-color: var(--scroll) var(--bg); }
   border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--scroll-hover); background-clip: padding-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
-html { scrollbar-gutter: stable; min-height: 100%; background: var(--bg); }
+html { scrollbar-gutter: stable; min-height: 100%;
+  --dots: color-mix(in srgb, var(--text) 11%, transparent);
+  background:
+    linear-gradient(to bottom, transparent, var(--bg) 520px),
+    radial-gradient(circle, var(--dots) 1px, transparent 1.5px) 0 0 / 16px 16px,
+    var(--bg); }
 body { margin: 0; color: var(--text); font: 14px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button { font: inherit; color: inherit; cursor: pointer; }
-button, input, .chip, .card, .icon-btn, .text-btn, .segmented span, .switch input,
-.switch input::after, .options > summary::before, .count {
+button, input, .chip, .card, .icon-btn, .text-btn, .segmented span,
+.options > summary::before, .count {
   transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease),
     color 0.15s var(--ease), box-shadow 0.15s var(--ease), opacity 0.15s var(--ease),
     transform 0.15s var(--ease);
@@ -76,8 +82,15 @@ main { max-width: 840px; margin: 0 auto; padding: 40px 20px 56px; }
 .brand .theme:hover { color: var(--text); background: var(--sunken); }
 .brand .theme svg { width: 16px; height: 16px; }
 .mark { width: 28px; height: 28px; color: var(--accent); flex-shrink: 0; }
+header { position: relative; margin-bottom: 20px; padding-bottom: 14px;
+  border-bottom: 1px solid var(--border); }
+header::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 44px;
+  height: 2px; background: var(--accent); }
 header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
-header p { margin: 6px 0 20px; color: var(--muted); }
+header p { margin: 6px 0 0; color: var(--muted); }
+.home { display: inline-flex; align-items: center; gap: 10px; color: var(--text);
+  border-radius: var(--radius-sm); }
+.home:hover { text-decoration: none; color: color-mix(in srgb, var(--text) 80%, var(--accent)); }
 
 /* Search */
 .search { display: flex; gap: 8px; }
@@ -87,6 +100,22 @@ header p { margin: 6px 0 20px; color: var(--muted); }
   box-shadow: var(--shadow);
 }
 #did::placeholder { color: var(--faint); }
+.did-wrap { position: relative; display: flex; flex: 1; min-width: 0; }
+/* Themed validation bubble (replaces the browser's own, which cannot be styled).
+   It floats below the input, so nothing on the page moves. */
+.bubble { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5;
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.3);
+  animation: rise 0.18s var(--ease) both; }
+.bubble[hidden] { display: none; }
+.bubble::before { content: ""; width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%;
+  background: var(--err); }
+.bubble::after { content: ""; position: absolute; top: -5px; left: 18px; width: 8px; height: 8px;
+  background: var(--surface); border: solid var(--border); border-width: 1px 0 0 1px;
+  transform: rotate(45deg); }
+#did[aria-invalid="true"], #did[aria-invalid="true"]:focus { border-color: var(--err);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 14%, transparent); }
 #did:focus { outline: none; border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft); }
 #go {
@@ -109,8 +138,14 @@ header p { margin: 6px 0 20px; color: var(--muted); }
 .chip:hover { border-color: var(--accent-line); color: var(--text); }
 .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent);
   background: var(--accent-soft); }
-.families { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px 16px; }
+/* Example variations: one row per family, label left, chips right */
+.families { display: grid; border-top: 1px solid var(--border); }
+.family { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center;
+  gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.family:last-child { border-bottom: 0; padding-bottom: 0; }
+.family-name { font-size: 12.5px; color: var(--muted); }
+#families { display: contents; }
+.family > .segmented { justify-self: start; }
 .options + .options { margin-top: 8px; }
 
 /* Options */
@@ -119,6 +154,7 @@ header p { margin: 6px 0 20px; color: var(--muted); }
 .options::details-content { block-size: 0; overflow: hidden;
   transition: block-size 0.22s var(--ease), content-visibility 0.22s allow-discrete; }
 .options[open]::details-content { block-size: auto; }
+.options.instant::details-content { transition: none; }
 .options > summary {
   display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer;
   list-style: none; font-size: 13px; color: var(--muted); user-select: none;
@@ -147,29 +183,22 @@ header p { margin: 6px 0 20px; color: var(--muted); }
 .segmented input:checked + span { color: var(--accent); background: var(--surface);
   box-shadow: 0 0 0 1px var(--border); }
 .segmented input:focus-visible + span { outline: 2px solid var(--accent); }
-.fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
-.field input {
-  padding: 6px 8px; font: 12.5px var(--mono); color: var(--text); background: var(--surface);
+/* Option rows share the .family layout; the control is an input and a hint */
+.control { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; min-width: 0; }
+.control > input, .picker { width: 260px; max-width: 100%; }
+.control input {
+  padding: 5px 8px; font: 12.5px var(--mono); color: var(--text); background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
-.field input:focus { outline: none; border-color: var(--accent);
+.control input:focus { outline: none; border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft); }
-.field input:disabled { opacity: 0.45; cursor: not-allowed; background: var(--sunken); }
-.field small { color: var(--faint); font-size: 11.5px; }
-.switch { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;
-  width: fit-content; }
-.switch input {
-  appearance: none; width: 30px; height: 18px; margin: 0; flex-shrink: 0; cursor: pointer;
-  border-radius: 999px; background: var(--border); position: relative;
-}
-.switch input::after {
-  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
-  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-}
-.switch input:checked { background: var(--accent); }
-.switch input:checked::after { transform: translateX(12px); }
-.switch small { color: var(--faint); }
+.control input:disabled { opacity: 0.45; cursor: not-allowed; background: var(--sunken); }
+.control small { color: var(--faint); font-size: 11.5px; }
+.control small.bad { color: var(--err); }
+/* versionTime: the browser's date-time picker, read and written as UTC */
+.picker { display: flex; align-items: center; gap: 6px; }
+.picker input { flex: 1; min-width: 0; }
+.picker .utc { font: 600 10.5px var(--mono); color: var(--faint); letter-spacing: 0.04em; }
 .panel-foot { display: flex; justify-content: space-between; align-items: center;
   padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; }
 .link-btn { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; }
@@ -206,6 +235,9 @@ header p { margin: 6px 0 20px; color: var(--muted); }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 .status { padding: 10px 14px; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); display: grid; gap: 8px; }
+.status.ok { box-shadow: inset 0 2px 0 var(--ok); }
+.status.warn { box-shadow: inset 0 2px 0 var(--warn); }
+.status.err { box-shadow: inset 0 2px 0 var(--err); }
 .status-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .badge { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px var(--mono); }
 .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
@@ -222,12 +254,28 @@ header p { margin: 6px 0 20px; color: var(--muted); }
 .request .value .text { font-size: 12px; color: var(--muted); }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   min-width: 0; }
-.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-  padding: 9px 14px; border-bottom: 1px solid var(--border); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--sunken);
+  border-radius: var(--radius) var(--radius) 0 0; }
 .card h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; }
-.card .spec { font-size: 12px; white-space: nowrap; }
-.card .spec a { color: var(--faint); }
-.card .spec a:hover { color: var(--accent); }
+.card .spec { white-space: nowrap; }
+.head-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* JSON on/off toggle in a card header */
+.json-toggle { padding: 0 6px; font: 11px/18px var(--mono); color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.json-toggle:hover { color: var(--text); border-color: var(--faint); }
+.json-toggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft);
+  border-color: var(--accent-line); }
+.card-body[hidden] { display: none; }
+.json-view { position: relative; min-width: 0; }
+.json-view pre { margin: 0; padding-right: 36px; }
+.json-view > .icon-btn { position: absolute; top: 6px; right: 6px; background: var(--surface);
+  border: 1px solid var(--border); }
+.card .spec a, footer nav a { display: inline-block; padding: 0 6px; font: 11px/18px var(--mono);
+  color: var(--muted); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; }
+.card .spec a:hover, footer nav a:hover { color: var(--accent); border-color: var(--accent-line);
+  text-decoration: none; }
 .card-body { padding: 10px 14px; display: grid; gap: 10px; min-width: 0; }
 .empty { margin: 0; color: var(--muted); font-size: 13px; }
 .rows { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
@@ -273,19 +321,17 @@ pre { margin: 8px 0 0; padding: 10px 12px; overflow: auto; max-height: 520px;
   text-underline-offset: 3px; cursor: help; }
 footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--border);
   color: var(--faint); font-size: 12.5px; }
-footer nav { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
-footer a { color: var(--muted); }
-footer a:hover { color: var(--accent); }
+footer nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 @media (max-width: 640px) {
   main { padding-top: 24px; }
   .search { flex-direction: column; }
   #go { padding: 9px; }
-  .fields { grid-template-columns: 1fr; }
+  .family { grid-template-columns: minmax(0, 1fr); }
   .rows { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .rows dd { margin-bottom: 6px; }
   .status .meta { margin-left: 0; flex-basis: 100%; }
-  .card-head { flex-direction: column; gap: 2px; }
+  .card-head { flex-direction: column; align-items: flex-start; gap: 4px; }
   .item-head { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -300,6 +346,7 @@ footer a:hover { color: var(--accent); }
 <main>
   <header>
     <div class="brand">
+      <a class="home" href="./" title="Back to start">
       <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
         <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>
         <circle cx="16" cy="16" r="9" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5"/>
@@ -307,60 +354,76 @@ footer a:hover { color: var(--accent); }
         <circle cx="26" cy="8" r="2" fill="currentColor"/>
       </svg>
       <h1>{{title}}</h1>
+      </a>
       <button type="button" class="icon-btn theme" id="theme"></button>
     </div>
     <p>{{tagline}}, following
       <a href="https://www.w3.org/TR/did-resolution/" target="_blank" rel="noopener">W3C DID Resolution</a>.</p>
   </header>
 
-  <form id="form" autocomplete="off">
+  <form id="form" autocomplete="off" novalidate>
     <div class="search">
-      <input id="did" name="did" type="text" spellcheck="false" required
-        placeholder="did:method:identifier" aria-label="DID to resolve">
+      <div class="did-wrap">
+        <input id="did" name="did" type="text" spellcheck="false" required
+          placeholder="did:method:identifier" aria-label="DID to resolve">
+        <div id="did-hint" class="bubble" role="alert" hidden>Enter a DID to resolve, or pick one from Examples.</div>
+      </div>
       <button id="go" type="submit"><span class="label">Resolve</span>
         <span class="spinner" aria-hidden="true"></span></button>
     </div>
     <details class="options" id="examples">
       <summary>Examples</summary>
       <div class="panel">
-        <div>
-          <p class="group-title">DID method</p>
-          <div class="segmented" role="radiogroup" aria-label="DID method" id="methods"></div>
+        <div class="families">
+          <div class="family">
+            <span class="family-name" id="method-name">DID method</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="method-name" id="methods"></div>
+          </div>
+          <div id="families"></div>
         </div>
-        <div class="families" id="families"></div>
       </div>
     </details>
 
     <details class="options" id="options">
       <summary>Resolution options <span class="count none" id="count" aria-live="polite"></span></summary>
       <div class="panel">
-        <div>
-          <p class="group-title">Representation</p>
-          <div class="segmented" role="radiogroup" aria-label="Representation">
-            <label title="application/did-resolution">
-              <input type="radio" name="accept" value="application/did-resolution" checked>
-              <span>Resolution result</span></label>
-            <label title="application/did">
-              <input type="radio" name="accept" value="application/did">
-              <span>DID document only</span></label>
+        <div class="families">
+          <div class="family">
+            <span class="family-name" id="accept-name">Representation</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="accept-name">
+              <label title="application/did-resolution">
+                <input type="radio" name="accept" value="application/did-resolution" checked>
+                <span>Resolution result</span></label>
+              <label title="application/did">
+                <input type="radio" name="accept" value="application/did">
+                <span>DID document only</span></label>
+            </div>
           </div>
-        </div>
-        <div>
-          <p class="group-title">Version</p>
-          <div class="fields">
-            <label class="field">versionId
+          <div class="family">
+            <label class="family-name" for="versionId">versionId</label>
+            <div class="control">
               <input id="versionId" type="text" spellcheck="false">
-              <small>A specific version</small></label>
-            <label class="field">versionTime
-              <input id="versionTime" type="text" spellcheck="false" placeholder="2026-01-01T00:00:00Z">
-              <small>Version valid at this UTC time</small></label>
-            <label class="field">versionNumber
+              <small>A specific version</small>
+            </div>
+          </div>
+          <div class="family">
+            <label class="family-name" for="versionTime">versionTime</label>
+            <div class="control">
+              <span class="picker">
+                <input id="versionTime" type="datetime-local" step="1">
+                <span class="utc" aria-hidden="true">UTC</span>
+              </span>
+              <small id="versionTime-hint">Valid at this UTC time; paste a timestamp to fill it</small>
+            </div>
+          </div>
+          <div class="family">
+            <label class="family-name" for="versionNumber">versionNumber</label>
+            <div class="control">
               <input id="versionNumber" type="text" inputmode="numeric" spellcheck="false">
-              <small>did:webvh only</small></label>
+              <small>A version by its number</small>
+            </div>
           </div>
         </div>
-        <label class="switch"><input id="noCache" type="checkbox">
-          <span>noCache <small>Skip the resolver's cache</small></span></label>
         <div class="panel-foot">
           <a href="https://www.w3.org/TR/did-resolution/#did-resolution-options" target="_blank"
             rel="noopener">4.1 DID Resolution Options</a>
@@ -468,6 +531,50 @@ const EXAMPLES = {
         [
           "BLS12-381 G2",
           "did:key:zUC7EK3ZakmukHhuncwkbySmomv3FmrkmS36E4Ks5rsb6VQSRpoCrx6Hb8e2Nk6UvJFSdyw9NK1scFXJp21gNNYFjVWNgaqyGnkyhtagagCpQb5B7tagJu3HDbjQ8h5ypoHjwBb",
+          {}
+        ]
+      ]
+    ]
+  ],
+  "did:jwk": [
+    [
+      "EdDSA",
+      [
+        [
+          "Ed25519",
+          "did:jwk:eyJrdHkiOiJPS1AiLCJjcnYiOiJFZDI1NTE5IiwidXNlIjoic2lnIiwieCI6IjExcVlBWUt4Q3JmVlNfN1R5V1FIT2c3aGN2UGFwaU1scndJYWFQY0hVUm8ifQ",
+          {}
+        ]
+      ]
+    ],
+    [
+      "ECDSA",
+      [
+        [
+          "P-256",
+          "did:jwk:eyJjcnYiOiJQLTI1NiIsImt0eSI6IkVDIiwieCI6ImFjYklRaXVNczNpOF91c3pFakoydHBUdFJNNEVVM3l6OTFQSDZDZEgyVjAiLCJ5IjoiX0tjeUxqOXZXTXB0bm1LdG00NkdxRHo4d2Y3NEk1TEtncmwyR3pIM25TRSJ9",
+          {}
+        ]
+      ]
+    ],
+    [
+      "Key agreement",
+      [
+        [
+          "X25519",
+          "did:jwk:eyJrdHkiOiJPS1AiLCJjcnYiOiJYMjU1MTkiLCJ1c2UiOiJlbmMiLCJ4IjoiM3A3YmZYdDl3YlRUVzJIQzdPUTFOei1EUThoYmVHZE5yZngtRkctSUswOCJ9",
+          {}
+        ]
+      ]
+    ]
+  ],
+  "did:web": [
+    [
+      "Documents",
+      [
+        [
+          "Path",
+          "did:web:credential-ninja.github.io:fixtures:valid",
           {}
         ]
       ]
@@ -658,13 +765,11 @@ function jsonView(value) {
   return pre;
 }
 
-function rawJson(value, {open = false, label = 'JSON'} = {}) {
-  const details = el('details', {class: 'raw'},
+function rawJson(value, label) {
+  return el('details', {class: 'raw'},
     el('summary', {}, label,
       copyButton(() => JSON.stringify(value, null, 2), {title: 'Copy JSON'})),
     jsonView(value));
-  details.open = open;
-  return details;
 }
 
 // ---- Result rendering
@@ -673,6 +778,32 @@ function card(title, specHref, specLabel, ...body) {
     el('div', {class: 'card-head'}, el('h2', {text: title}),
       el('span', {class: 'spec'}, link(specHref, specLabel))),
     el('div', {class: 'card-body'}, ...body));
+}
+
+// A card whose body shows its JSON while the JSON toggle is on. The choice
+// is kept per card (key) until the page is reloaded.
+const VIEWS = {};
+function viewCard(key, title, specHref, specLabel, value, ...ui) {
+  const json = JSON.stringify(value ?? null, null, 2);
+  const uiBody = el('div', {class: 'card-body'}, ...ui);
+  const jsonBody = el('div', {class: 'card-body'}, el('div', {class: 'json-view'},
+    copyButton(json, {title: 'Copy JSON'}), jsonView(value ?? null)));
+  const toggle = el('button', {type: 'button', class: 'json-toggle', text: 'JSON',
+    title: `Show ${title} as JSON`});
+  const show = json => {
+    VIEWS[key] = json;
+    uiBody.hidden = json;
+    jsonBody.hidden = !json;
+    toggle.setAttribute('aria-pressed', String(json));
+  };
+  toggle.addEventListener('click', () => show(!VIEWS[key]));
+  show(Boolean(VIEWS[key]));
+  return el('article', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h2', {text: title}),
+      el('div', {class: 'head-tools'},
+        toggle,
+        el('span', {class: 'spec'}, link(specHref, specLabel)))),
+    uiBody, jsonBody);
 }
 
 function rows(entries) {
@@ -759,21 +890,56 @@ function documentBody(doc) {
           [].concat(service.type || []).map(type => el('span', {class: 'pill', text: type}))),
         valueNode(service.serviceEndpoint, 72))))));
   }
-  parts.push(rawJson(doc));
   return parts;
 }
 
 // ---- Options
-const optionInputs = () => [...VERSION_FIELDS.map($), $('noCache'),
+const optionInputs = () => [...VERSION_FIELDS.map($),
   ...document.querySelectorAll('input[name=accept]')];
 const accept = () => document.querySelector('input[name=accept]:checked').value;
+
+// versionTime is a datetime-local input read and written as UTC: its value
+// "YYYY-MM-DDTHH:MM[:SS]" is sent as "YYYY-MM-DDTHH:MM:SSZ".
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i;
+function optionValue(name) {
+  const value = $(name).value.trim();
+  if(name !== 'versionTime' || !value) return value;
+  return (value.length === 16 ? value + ':00' : value) + 'Z';
+}
+// A pasted timestamp (any offset) is converted to UTC, to the second
+function pickerValue(text) {
+  if(!TIMESTAMP.test(text)) return null;
+  const time = new Date(text);
+  return Number.isNaN(time.getTime()) ? null : time.toISOString().slice(0, 19);
+}
+function setOptionValue(name, value) {
+  $(name).value = name === 'versionTime' ? (value ? pickerValue(value) ?? '' : '') : value;
+}
+let pasteTimer;
+$('versionTime').addEventListener('paste', event => {
+  event.preventDefault();
+  const value = pickerValue((event.clipboardData?.getData('text') || '').trim());
+  const hint = $('versionTime-hint');
+  clearTimeout(pasteTimer);
+  if(value === null) {
+    hint.textContent = 'Not a timestamp; use e.g. 2026-01-01T00:00:00Z';
+    hint.classList.add('bad');
+    pasteTimer = setTimeout(() => {
+      hint.textContent = 'Valid at this UTC time; paste a timestamp to fill it';
+      hint.classList.remove('bad');
+    }, 3000);
+    return;
+  }
+  $('versionTime').value = value;
+  updateOptions();
+});
 
 function updateOptions() {
   // versionId and versionTime are mutually exclusive (4.1)
   $('versionTime').disabled = $('versionId').value.trim() !== '';
   $('versionId').disabled = $('versionTime').value.trim() !== '';
   const set = VERSION_FIELDS.filter(name => $(name).value.trim()).length +
-    ($('noCache').checked ? 1 : 0) + (accept() !== 'application/did-resolution' ? 1 : 0);
+    (accept() !== 'application/did-resolution' ? 1 : 0);
   // The badge keeps its slot and fades, so the summary never changes width
   const count = $('count');
   if(set) count.textContent = `${set} set`;
@@ -783,10 +949,9 @@ function updateOptions() {
 function requestUrl(did) {
   const params = new URLSearchParams();
   for(const name of VERSION_FIELDS) {
-    const value = $(name).value.trim();
+    const value = optionValue(name);
     if(value) params.set(name, value);
   }
-  if($('noCache').checked) params.set('noCache', 'true');
   const query = params.toString();
   return `${location.origin}/1.0/identifiers/${encodeURIComponent(did)}${query ? '?' + query : ''}`;
 }
@@ -866,18 +1031,20 @@ async function resolveDid(did) {
 
   const blocks = [statusBar({status: response.status, label, tone, contentType, ms, url, mediaType})];
   if(isResult) {
-    blocks.push(card('DID Resolution Metadata', SPEC + '#did-resolution-metadata',
-      '4.2 DID Resolution Metadata', error && problem(error),
+    blocks.push(viewCard('resolutionMetadata', 'DID Resolution Metadata',
+      SPEC + '#did-resolution-metadata', '4.2 DID Resolution Metadata',
+      body.didResolutionMetadata, error && problem(error),
       metadataRows(resolutionMetadata, ['error'])));
-    blocks.push(card('DID Document', CORE + '#did-documents', 'DID Core · DID Documents',
-      documentBody(body.didDocument)));
-    blocks.push(card('DID Document Metadata', SPEC + '#did-document-metadata',
-      '4.3 DID Document Metadata', metadataRows(documentMetadata)));
+    blocks.push(viewCard('document', 'DID Document', CORE + '#did-documents',
+      'DID Core · DID Documents', body.didDocument, documentBody(body.didDocument)));
+    blocks.push(viewCard('documentMetadata', 'DID Document Metadata',
+      SPEC + '#did-document-metadata', '4.3 DID Document Metadata',
+      body.didDocumentMetadata, metadataRows(documentMetadata)));
     blocks.push(card('DID Resolution Result', SPEC + '#did-resolution-result',
-      '7. DID Resolution Result', rawJson(body, {label: 'Full result'})));
+      '7. DID Resolution Result', rawJson(body, 'Full result')));
   } else if(body && typeof body === 'object') {
-    blocks.push(card('DID Document', CORE + '#did-documents', 'DID Core · DID Documents',
-      documentBody(body)));
+    blocks.push(viewCard('document', 'DID Document', CORE + '#did-documents',
+      'DID Core · DID Documents', body, documentBody(body)));
   } else {
     blocks.push(card('Response body', SPEC + '#bindings-https', '9.1 HTTP(S) Binding',
       el('pre', {text: String(body)})));
@@ -885,9 +1052,35 @@ async function resolveDid(did) {
   show(blocks);
 }
 
+// ---- Empty-input hint (the form is novalidate; see .bubble)
+const HINT_MS = 4000;
+let hintTimer;
+function showHint() {
+  const input = $('did');
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', 'did-hint');
+  $('did-hint').hidden = false;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(hideHint, HINT_MS);
+  input.focus();
+}
+function hideHint() {
+  clearTimeout(hintTimer);
+  $('did-hint').hidden = true;
+  $('did').removeAttribute('aria-invalid');
+  $('did').removeAttribute('aria-describedby');
+}
+$('did').addEventListener('input', hideHint);
+$('did').addEventListener('blur', hideHint);
+
 function submit(did) {
   did = did.trim();
-  if(!did) return;
+  if(!did) {
+    $('did').value = '';
+    showHint();
+    return;
+  }
+  hideHint();
   $('did').value = did;
   const page = new URL(location.href);
   page.searchParams.set('did', did);
@@ -899,7 +1092,7 @@ function submit(did) {
 // A preset is a complete request: it sets the version options it needs
 // and clears the others.
 function applyPreset(did, options, chip) {
-  for(const name of VERSION_FIELDS) $(name).value = options[name] || '';
+  for(const name of VERSION_FIELDS) setOptionValue(name, options[name] || '');
   updateOptions();
   for(const other of document.querySelectorAll('#families .chip')) {
     other.setAttribute('aria-pressed', String(other === chip));
@@ -909,8 +1102,8 @@ function applyPreset(did, options, chip) {
 
 function showMethod(method) {
   $('families').replaceChildren(...EXAMPLES[method].map(([family, items]) =>
-    el('div', {},
-      el('p', {class: 'group-title', text: family}),
+    el('div', {class: 'family', role: 'group', 'aria-label': family},
+      el('span', {class: 'family-name', text: family}),
       el('div', {class: 'chips'}, items.map(([label, did, options]) => {
         const chip = el('button', {type: 'button', class: 'chip', text: label,
           title: truncateMiddle(did, 80), 'aria-pressed': 'false'});
@@ -932,7 +1125,6 @@ for(const input of optionInputs()) {
 }
 $('reset').addEventListener('click', () => {
   for(const name of VERSION_FIELDS) $(name).value = '';
-  $('noCache').checked = false;
   document.querySelector('input[name=accept][value="application/did-resolution"]').checked = true;
   updateOptions();
 });
@@ -942,10 +1134,16 @@ $('form').addEventListener('submit', event => {
   for(const chip of document.querySelectorAll('#families .chip')) {
     chip.setAttribute('aria-pressed', 'false');
   }
+  // A typed resolve folds the examples away; a clicked example keeps them open
+  if($('did').value.trim()) $('examples').open = false;
   submit($('did').value);
 });
 updateOptions();
 const initial = new URLSearchParams(location.search).get('did');
+// Landing page: examples open. Set without the open/close animation.
+$('examples').classList.add('instant');
+$('examples').open = !initial;
+requestAnimationFrame(() => requestAnimationFrame(() => $('examples').classList.remove('instant')));
 if(initial) submit(initial); else $('did').focus();
 </script>
 </body>
