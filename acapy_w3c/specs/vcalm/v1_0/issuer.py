@@ -56,7 +56,7 @@ async def issue(
     """
     instance = instance or instance_of(request)
     store = http.store(request)
-    did, _ = await signer_for(store, instance.id)
+    did, _ = await signer_for(store, instance)
 
     if not isinstance(credential, dict):
         raise BadRequest("credential is not an object")
@@ -79,11 +79,18 @@ async def issue(
     credential_id = options.get("credentialId")
     if credential_id is not None and not isinstance(credential_id, str):
         raise BadRequest("options.credentialId is not a string")
-    if options.get("mandatoryPointers"):
-        raise BadRequest(
-            "options.mandatoryPointers: this instance issues with "
-            f"{', '.join(instance.cryptosuites)}, which have no selective disclosure"
-        )
+    mandatory_pointers = options.get("mandatoryPointers")
+    if mandatory_pointers:
+        if not selective(instance):
+            raise BadRequest(
+                "options.mandatoryPointers: this instance issues with "
+                f"{', '.join(instance.cryptosuites)}, which have no selective "
+                "disclosure"
+            )
+        if not isinstance(mandatory_pointers, list) or not all(
+            isinstance(p, str) for p in mandatory_pointers
+        ):
+            raise BadRequest("options.mandatoryPointers is not a list of strings")
     reference = credential_id or credential.get("id")
     # Bitstring Status List 3.: a status entry in the credential that breaks
     # a 2.1 MUST raises MALFORMED_VALUE_ERROR
@@ -93,7 +100,7 @@ async def issue(
         )
     credential = await add_status_entries(request, instance, credential, reference)
 
-    secured = await secure(store, instance, credential)
+    secured = await secure(store, instance, credential, mandatory_pointers)
 
     # The stored copy is what GET /credentials/{id} returns; issuing again
     # with the same id replaces it
@@ -107,15 +114,25 @@ async def issue(
     return secured
 
 
-async def secure(store, instance, credential: dict) -> dict:
+def selective(instance) -> bool:
+    """Whether one of the instance's cryptosuites does selective disclosure."""
+    return any(
+        getattr(CRYPTOSUITES[name], "selective_disclosure", False)
+        for name in instance.cryptosuites
+    )
+
+
+async def secure(store, instance, credential: dict, mandatory_pointers=None) -> dict:
     """The credential with one proof per cryptosuite of the instance.
 
     "If a use case requires an issuer instance to attach multiple proofs to
     the provided credential, the instance MUST attach all of these proofs in
     response to a single call". Existing proofs: Proof Sets (new proofs
-    appended, not bound to the existing ones).
+    appended, not bound to the existing ones). A selective disclosure
+    cryptosuite (ecdsa-sd-2023) makes a base proof, with the
+    mandatoryPointers option (VCALM 3.2.1 IssueCredentialOptions).
     """
-    _, signer = await signer_for(store, instance.id)
+    _, signer = await signer_for(store, instance)
     secured = copy.deepcopy(credential)
     created = created_now()
     for name in instance.cryptosuites:
@@ -126,6 +143,8 @@ async def secure(store, instance, credential: dict) -> dict:
             "verificationMethod": signer.verification_method,
             "proofPurpose": "assertionMethod",
         }
+        if getattr(CRYPTOSUITES[name], "selective_disclosure", False):
+            proof_options["mandatoryPointers"] = list(mandatory_pointers or [])
         if "proof" in secured:
             secured = await add_proof_set_chain(
                 secured, CRYPTOSUITES[name], proof_options, signer
@@ -231,7 +250,7 @@ async def describe_issuer(request: web.Request) -> web.Response:
     provided by implementations".
     """
     instance = instance_of(request)
-    did, signer = await signer_for(http.store(request), instance.id)
+    did, signer = await signer_for(http.store(request), instance)
     return json_response(
         {
             "id": instance.id,

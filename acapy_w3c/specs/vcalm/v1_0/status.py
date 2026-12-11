@@ -139,7 +139,7 @@ async def list_credential(request: web.Request, instance, record: dict) -> dict:
             status=500,
             title="Internal Server Error",
         )
-    did, _ = await signer_for(store, signing.id)
+    did, _ = await signer_for(store, signing)
     url = list_url(request, instance, record)
     unsigned = {
         "@context": [V2_CONTEXT],

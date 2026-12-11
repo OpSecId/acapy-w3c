@@ -33,7 +33,7 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 | [VC Barcodes](https://www.w3.org/TR/vc-barcodes/) | v1.0 | Working Draft, 2026-11-30 | `vc_barcodes` | none |
 | [Securing VCs using JOSE and COSE](https://www.w3.org/TR/vc-jose-cose/) | v1.0 | Recommendation, 2026-10-13 | `vc_jose_cose` | none |
 | [Data Integrity EdDSA Cryptosuites](https://www.w3.org/TR/vc-di-eddsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_eddsa` | none |
-| [Data Integrity ECDSA Cryptosuites](https://www.w3.org/TR/vc-di-ecdsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_ecdsa` | none |
+| [Data Integrity ECDSA Cryptosuites](https://www.w3.org/TR/vc-di-ecdsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_ecdsa` | none (`ecdsa-rdfc-2019`, `ecdsa-jcs-2019` and `ecdsa-sd-2023`, used by the VCALM issuer and verifier) |
 | [Data Integrity BBS Cryptosuites](https://www.w3.org/TR/vc-di-bbs/) | v1.0 | Candidate Recommendation Draft, 2026-09-10 | `vc_di_bbs` | none |
 | [Quantum-Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant/) | v1.0 | First Public Working Draft, 2026-06-16 | `vc_di_quantum_resistant` | none |
 | [VC Forgery Defense](https://www.w3.org/TR/vc-forgery-defense/) | v1.0 | Working Draft, 2026-08-25 | `vc_forgery_defense` | none |
@@ -228,7 +228,17 @@ The VCALM services run on the public server, one path per instance
 
 Instances come from the plugin configuration (`issuers`, `statuses`,
 `holders`; see `common/config.py`). Each issuer and holder instance signs
-with its own Ed25519 key, kept in Askar, as a `did:key` DID.
+with its own key, kept in Askar, as a `did:key` DID. Holder keys are
+Ed25519. An issuer entry's `keyType` (`Ed25519`, `P-256` or `P-384`) sets
+its key; without one, it is the first key type all its cryptosuites accept
+(Ed25519 for EdDSA, P-256 for ECDSA).
+
+The default issuer instances are `rdfc`, `jcs` and `multi` (EdDSA),
+`ecdsa-rdfc-p256`, `ecdsa-rdfc-p384`, `ecdsa-jcs-p256`, `ecdsa-jcs-p384`,
+`ecdsa-sd` (`ecdsa-sd-2023`, P-256) and `status`. An `ecdsa-sd-2023`
+instance issues a base proof and takes the `mandatoryPointers` option;
+other instances refuse it. Verifiers verify `ecdsa-sd-2023` derived proofs
+and refuse base proofs.
 
 Workflow steps support `createChallenge`, `verifiablePresentationRequest`
 (DIDAuthentication and QueryByExample queries), `presentationSchema`,
