@@ -9,11 +9,14 @@ did:jwk, did:web, did:webvh). Other URL schemes are not dereferenced.
 """
 
 import base64
+import json
 from dataclasses import dataclass
 from urllib.parse import urldefrag
 
 import base58
+from aries_askar import AskarError, Key
 
+from . import multikey
 from .problems import (
     INVALID_CONTROLLED_IDENTIFIER_DOCUMENT,
     INVALID_CONTROLLED_IDENTIFIER_DOCUMENT_ID,
@@ -22,9 +25,6 @@ from .problems import (
     INVALID_VERIFICATION_METHOD_URL,
     ProblemError,
 )
-
-# Multicodec header of an Ed25519 public key (varint of 0xed)
-ED25519_PUB_HEADER = b"\xed\x01"
 
 # Verification relationships (Controlled Identifiers v1.0, 2.3)
 RELATIONSHIPS = {
@@ -40,7 +40,7 @@ RELATIONSHIPS = {
 class PublicKey:
     """A public key from a verification method."""
 
-    algorithm: str  # "Ed25519"
+    algorithm: str  # "Ed25519", "P-256" or "P-384"
     raw: bytes
     verification_method: dict
     controller_document: dict
@@ -164,19 +164,36 @@ def associated(document: dict, relationship: str, vm_identifier: str) -> bool:
 
 
 async def retrieve_public_key(
-    vm_identifier, verification_relationship: str, *, profile=None
+    vm_identifier,
+    verification_relationship: str,
+    *,
+    profile=None,
+    key_types: tuple[str, ...] = (multikey.ED25519,),
 ) -> PublicKey:
-    """Retrieve a verification method and decode its Ed25519 public key."""
+    """Retrieve a verification method and decode its public key.
+
+    The key must be one of ``key_types`` (Ed25519 unless the caller names
+    others); any other key raises INVALID_VERIFICATION_METHOD.
+    """
     method, document = await retrieve_verification_method(
         vm_identifier, verification_relationship, profile=profile
     )
-    return PublicKey("Ed25519", ed25519_public_key(method), method, document)
+    key_type, raw = public_key(method)
+    if key_type not in key_types:
+        raise ProblemError(
+            INVALID_VERIFICATION_METHOD,
+            f"verification method {method.get('id')!r} has a {key_type} key, "
+            f"not {' or '.join(key_types)}",
+        )
+    return PublicKey(key_type, raw, method, document)
 
 
-def ed25519_public_key(method: dict) -> bytes:
-    """The raw Ed25519 public key of a verification method.
+def public_key(method: dict) -> tuple[str, bytes]:
+    """The key type and raw public key of a verification method.
 
-    Multikey, Ed25519VerificationKey2020 and JWK (OKP Ed25519) are supported.
+    Multikey (Ed25519, and P-256 and P-384 as compressed points),
+    Ed25519VerificationKey2018/2020 and JWK (OKP Ed25519, EC P-256 and
+    P-384) are supported. ECDSA keys are returned compressed.
     """
     multibase = method.get("publicKeyMultibase")
     if isinstance(multibase, str):
@@ -191,21 +208,45 @@ def ed25519_public_key(method: dict) -> bytes:
             raise ProblemError(
                 INVALID_VERIFICATION_METHOD, f"publicKeyMultibase: {error}"
             ) from error
-        if decoded.startswith(ED25519_PUB_HEADER) and len(decoded) == 34:
-            return decoded[2:]
+        found = multikey.decode_multikey(decoded)
+        if found is not None:
+            return found
         if method.get("type") == "Ed25519VerificationKey2018" and len(decoded) == 32:
-            return decoded
+            return multikey.ED25519, decoded
         raise ProblemError(
-            INVALID_VERIFICATION_METHOD, "publicKeyMultibase is not an Ed25519 key"
+            INVALID_VERIFICATION_METHOD,
+            "publicKeyMultibase is not an Ed25519, P-256 or P-384 Multikey",
         )
     jwk = method.get("publicKeyJwk")
-    if isinstance(jwk, dict) and jwk.get("kty") == "OKP" and jwk.get("crv") == "Ed25519":
+    if isinstance(jwk, dict):
+        found = jwk_public_key(jwk)
+        if found is not None:
+            return found
+    raise ProblemError(
+        INVALID_VERIFICATION_METHOD,
+        f"verification method {method.get('id')!r} has no supported public key",
+    )
+
+
+def jwk_public_key(jwk: dict) -> tuple[str, bytes] | None:
+    """The key type and raw public key of a public JWK, or None."""
+    if "d" in jwk:
+        # a private key is never a verification method's public key
+        return None
+    kty, crv = jwk.get("kty"), jwk.get("crv")
+    if kty == "OKP" and crv == "Ed25519":
         x = jwk.get("x")
         if isinstance(x, str):
             raw = base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
             if len(raw) == 32:
-                return raw
-    raise ProblemError(
-        INVALID_VERIFICATION_METHOD,
-        f"verification method {method.get('id')!r} has no Ed25519 public key",
-    )
+                return multikey.ED25519, raw
+        return None
+    if kty == "EC" and crv in (multikey.P256, multikey.P384):
+        try:
+            key = Key.from_jwk(
+                json.dumps({k: jwk.get(k) for k in ("kty", "crv", "x", "y")})
+            )
+        except AskarError:
+            return None
+        return crv, key.get_public_bytes()
+    return None

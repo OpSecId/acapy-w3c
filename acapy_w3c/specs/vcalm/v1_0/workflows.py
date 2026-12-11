@@ -521,7 +521,7 @@ async def issue_from_template(request, workflow, exchange: dict, issue_request) 
         raise BadRequest("a credential template did not give a credential")
     http.only_keys(options, issuer.ISSUE_OPTIONS, "the template's options", option=True)
     instance = workflow_issuer(request)
-    did, _ = await signer_for(http.store(request), instance.id)
+    did, _ = await signer_for(http.store(request), instance)
     credential = copy.deepcopy(rendered)
     if credential.get("issuer") is None:
         credential["issuer"] = did
