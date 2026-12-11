@@ -8,6 +8,9 @@ import logging
 
 from acapy_agent.config.injection_context import InjectionContext
 
+from ....common.server import public_app
+from . import routes
+
 LOGGER = logging.getLogger(__name__)
 
 SPEC = {
@@ -19,5 +22,6 @@ SPEC = {
 
 
 async def setup(context: InjectionContext):
-    """Set up VCALM v1.0."""
-    LOGGER.info("VCALM v1.0 loaded; not implemented yet.")
+    """Set up VCALM v1.0: add its routes to the public server."""
+    routes.register(public_app(context))
+    LOGGER.info("VCALM v1.0 loaded: issuer, verifier")

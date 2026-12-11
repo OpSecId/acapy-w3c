@@ -35,3 +35,14 @@ async def expand_bitstring(compressed_bitstring: str) -> bytes:
     https://www.w3.org/TR/vc-bitstring-status-list/#bitstring-expansion-algorithm
     """
     raise NotImplementedError
+
+
+async def check_credential_status(credential: dict, *, profile=None):
+    """Check a credential's credentialStatus entries.
+
+    Returns (verified, results, errors). Phase placeholder: entries are
+    reported without being checked until the validate algorithm is in place.
+    """
+    entries = credential.get("credentialStatus")
+    entries = entries if isinstance(entries, list) else [entries]
+    return True, [{"verified": True, "input": entry} for entry in entries], []

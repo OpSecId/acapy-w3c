@@ -8,6 +8,10 @@ import logging
 
 from acapy_agent.config.injection_context import InjectionContext
 
+from ...vc_data_integrity.v1_0.algorithms import register
+from .eddsa_jcs_2022 import EddsaJcs2022
+from .eddsa_rdfc_2022 import EddsaRdfc2022
+
 LOGGER = logging.getLogger(__name__)
 
 SPEC = {
@@ -17,7 +21,15 @@ SPEC = {
     "date": "2025-05-15",
 }
 
+# 3.1 Instantiate Cryptosuite: the suites, by cryptosuite name
+CRYPTOSUITES = (EddsaRdfc2022(), EddsaJcs2022())
+for _suite in CRYPTOSUITES:
+    register(_suite)
+
 
 async def setup(context: InjectionContext):
     """Set up Data Integrity EdDSA Cryptosuites v1.0."""
-    LOGGER.info("Data Integrity EdDSA Cryptosuites v1.0 loaded; not implemented yet.")
+    LOGGER.info(
+        "Data Integrity EdDSA Cryptosuites v1.0 loaded: %s",
+        ", ".join(suite.name for suite in CRYPTOSUITES),
+    )

@@ -1,0 +1,192 @@
+"""The issuer service.
+
+Spec: VCALM v1.0, 3.2 Issuing
+https://www.w3.org/TR/vcalm/#issuing
+"""
+
+import copy
+from datetime import datetime, timezone
+
+from aiohttp import web
+
+from ....common.problems import ProblemError
+from ...vc_data_integrity.v1_0.algorithms import (
+    CRYPTOSUITES,
+    add_proof,
+    add_proof_set_chain,
+)
+from ...vc_data_model.v2_0.validation import credential_problems
+from . import http
+from .http import BadRequest, handler, json_response
+from .instances import issuer_instances, signer_for
+
+CREDENTIALS = "credential"
+
+# IssueCredentialOptions (oas.yaml): the options this endpoint understands
+ISSUE_OPTIONS = {"credentialId", "mandatoryPointers"}
+
+
+def instance_of(request: web.Request):
+    """The issuer instance named in the path; 404 if there is none."""
+    instances = issuer_instances(http.config(request).issuers)
+    instance = instances.get(request.match_info["issuerId"])
+    if instance is None:
+        raise BadRequest("no such issuer instance", status=404, title="Not Found")
+    return instance
+
+
+def issuer_id(credential: dict):
+    """credential.issuer as a URL (the issuer, or its id)."""
+    issuer = credential.get("issuer")
+    return issuer.get("id") if isinstance(issuer, dict) else issuer
+
+
+def created_now() -> str:
+    """The current time as a dateTimeStamp in UTC, to the second."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def issue(
+    request: web.Request, credential: dict, options: dict, *, instance=None
+) -> dict:
+    """Issue a credential with an issuer instance: the verifiable credential.
+
+    Shared by the endpoint and by workflow steps that issue credentials.
+    """
+    instance = instance or instance_of(request)
+    store = http.store(request)
+    did, signer = await signer_for(store, instance.id)
+
+    if not isinstance(credential, dict):
+        raise BadRequest("credential is not an object")
+    # 400: "The provided value of 'issuer' does not match the expected
+    # configuration."
+    if issuer_id(credential) != did:
+        raise BadRequest(
+            f"credential.issuer {issuer_id(credential)!r} does not match this "
+            f"issuer instance, {did}"
+        )
+    # Only a conforming document is secured (VCDM 2.0 1.3: "A conforming
+    # issuer implementation ... MUST include all required properties in the
+    # conforming documents it produces")
+    problems = credential_problems({k: v for k, v in credential.items() if k != "proof"})
+    if problems:
+        raise BadRequest(
+            "the credential is not a conforming document: "
+            + "; ".join(p["detail"] for p in problems)
+        )
+    credential_id = options.get("credentialId")
+    if credential_id is not None and not isinstance(credential_id, str):
+        raise BadRequest("options.credentialId is not a string")
+    if options.get("mandatoryPointers"):
+        raise BadRequest(
+            "options.mandatoryPointers: this instance issues with "
+            f"{', '.join(instance.cryptosuites)}, which have no selective disclosure"
+        )
+    reference = credential_id or credential.get("id")
+
+    # "If a use case requires an issuer instance to attach multiple proofs to
+    # the provided credential, the instance MUST attach all of these proofs
+    # in response to a single call". Existing proofs: Proof Sets (new proofs
+    # appended, not bound to the existing ones).
+    secured = copy.deepcopy(credential)
+    created = created_now()
+    for name in instance.cryptosuites:
+        proof_options = {
+            "type": "DataIntegrityProof",
+            "cryptosuite": name,
+            "created": created,
+            "verificationMethod": signer.verification_method,
+            "proofPurpose": "assertionMethod",
+        }
+        if "proof" in secured:
+            secured = await add_proof_set_chain(
+                secured, CRYPTOSUITES[name], proof_options, signer
+            )
+        else:
+            secured = await add_proof(secured, CRYPTOSUITES[name], proof_options, signer)
+
+    # The stored copy is what GET /credentials/{id} returns; issuing again
+    # with the same id replaces it
+    if reference is not None:
+        await store.put(
+            CREDENTIALS,
+            reference,
+            {"verifiableCredential": secured, "issuer": instance.id},
+            {"issuer": instance.id},
+        )
+    return secured
+
+
+@handler
+async def issue_credential(request: web.Request) -> web.Response:
+    """Issue a credential.
+
+    POST /issuers/{issuerId}/credentials/issue
+    Spec: 3.2.1 Issue Credential
+    https://www.w3.org/TR/vcalm/#issue-credential
+    """
+    instance = instance_of(request)
+    body = await http.read_json(request)
+    http.only_keys(body, {"credential", "options"}, "the request body")
+    if "credential" not in body:
+        raise BadRequest("the request body has no credential")
+    options = http.options_of(body, ISSUE_OPTIONS)
+    try:
+        secured = await issue(request, body["credential"], options, instance=instance)
+    except ProblemError as error:
+        raise BadRequest(f"{error.name}: {error.detail}") from error
+    return json_response({"verifiableCredential": secured}, 201)
+
+
+@handler
+async def get_credential(request: web.Request) -> web.Response:
+    """Get a specific credential.
+
+    GET /issuers/{issuerId}/credentials/{id}
+    Spec: 3.2.2 Get a Specific Credential
+    https://www.w3.org/TR/vcalm/#get-a-specific-credential
+    """
+    instance = instance_of(request)
+    record = await http.store(request).get(CREDENTIALS, request.match_info["id"])
+    if record is None or record.get("issuer") != instance.id:
+        raise BadRequest("credential not found", status=404, title="Not Found")
+    return json_response({"verifiableCredential": record["verifiableCredential"]})
+
+
+@handler
+async def delete_credential(request: web.Request) -> web.Response:
+    """Delete a specific credential.
+
+    DELETE /issuers/{issuerId}/credentials/{id}
+    Spec: 3.2.3 Delete a Specific Credential
+    https://www.w3.org/TR/vcalm/#delete-a-specific-credential
+    """
+    instance = instance_of(request)
+    store = http.store(request)
+    record = await store.get(CREDENTIALS, request.match_info["id"])
+    if record is None or record.get("issuer") != instance.id:
+        raise BadRequest("credential not found", status=404, title="Not Found")
+    await store.delete(CREDENTIALS, request.match_info["id"])
+    # "202 Credential deleted - this is a 202 by default"
+    return web.Response(status=202)
+
+
+@handler
+async def describe_issuer(request: web.Request) -> web.Response:
+    """The issuer instance's configuration (administration, not in VCALM).
+
+    GET /issuers/{issuerId}
+    VCALM 2.3: "Administration endpoints for configuring instances could be
+    provided by implementations".
+    """
+    instance = instance_of(request)
+    did, signer = await signer_for(http.store(request), instance.id)
+    return json_response(
+        {
+            "id": instance.id,
+            "issuer": did,
+            "verificationMethod": signer.verification_method,
+            "cryptosuites": list(instance.cryptosuites),
+        }
+    )
