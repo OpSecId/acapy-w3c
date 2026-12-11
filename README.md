@@ -29,6 +29,9 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 | [VC Rendering Methods](https://www.w3.org/TR/vc-render-method/) | v1.0 | Working Draft, 2026-12-01 | `vc_render_method` | none |
 | [VC Barcodes](https://www.w3.org/TR/vc-barcodes/) | v1.0 | Working Draft, 2026-11-30 | `vc_barcodes` | none |
 | [Securing VCs using JOSE and COSE](https://www.w3.org/TR/vc-jose-cose/) | v1.0 | Recommendation, 2026-10-13 | `vc_jose_cose` | none |
+| [Data Integrity EdDSA Cryptosuites](https://www.w3.org/TR/vc-di-eddsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_eddsa` | none |
+| [Data Integrity ECDSA Cryptosuites](https://www.w3.org/TR/vc-di-ecdsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_ecdsa` | none |
+| [Data Integrity BBS Cryptosuites](https://www.w3.org/TR/vc-di-bbs/) | v1.0 | Candidate Recommendation Draft, 2026-09-10 | `vc_di_bbs` | none |
 | [Quantum-Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant/) | v1.0 | First Public Working Draft, 2026-06-16 | `vc_di_quantum_resistant` | none |
 | [VC Forgery Defense](https://www.w3.org/TR/vc-forgery-defense/) | v1.0 | Working Draft, 2026-08-25 | `vc_forgery_defense` | none |
 | [VCALM](https://www.w3.org/TR/vcalm/) | v1.0 | Working Draft, 2026-12-07 | `vcalm` | 24 endpoints defined, not served yet |
@@ -106,6 +109,13 @@ acapy_w3c/
     vc_jose_cose/v1_0/      jose.py, sd_jwt.py, cose.py (3, 5.1-5.3),
                             key_discovery.py (4), validation.py (5.4),
                             media_types.py (6.1)
+    vc_di_eddsa/v1_0/       common.py (3.1), eddsa_rdfc_2022.py (3.2),
+                            eddsa_jcs_2022.py (3.3)
+    vc_di_ecdsa/v1_0/       common.py (3.1), ecdsa_rdfc_2019.py (3.2),
+                            ecdsa_jcs_2019.py (3.3),
+                            selective_disclosure.py (3.4),
+                            ecdsa_sd_2023.py (3.5-3.6)
+    vc_di_bbs/v1_0/         common.py (3.1), bbs_2023.py (3.2-3.3)
     vc_di_quantum_resistant/v1_0/   common.py (3.1-3.2), mldsa.py, slhdsa.py,
                             falcon.py, sqisign.py (3.3-3.6),
                             selective_disclosure.py (3.7)
@@ -143,14 +153,18 @@ cryptosuite package registers its cryptosuites there in its `setup()`. A
 specification that defines a cryptosuite of its own does the same; for
 example, `vc_barcodes` registers `ecdsa-xi-2023`.
 
-`vc_di_quantum_resistant` is the first cryptosuite package. Its
-specification defines eleven cryptosuites in four signature families, so it
-has one module per family (`mldsa.py`, `slhdsa.py`, `falcon.py`,
-`sqisign.py`), each listing its cryptosuite names, plus `common.py` and
-`selective_disclosure.py` for the algorithms they share.
+Cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa`, `vc_di_bbs` and
+`vc_di_quantum_resistant`. Each cryptosuite module sets `CRYPTOSUITE` (or
+`CRYPTOSUITES`) to the names it registers. Algorithms a specification
+shares between its cryptosuites go in `common.py`, or in
+`selective_disclosure.py` for the selective disclosure functions.
 
-Planned cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa` and
-`vc_di_bbs`.
+`vc_di_quantum_resistant` defines eleven cryptosuites in four signature
+families, so it has one module per family (`mldsa.py`, `slhdsa.py`,
+`falcon.py`, `sqisign.py`) rather than one per cryptosuite.
+
+`bbs-2023` uses the selective disclosure functions that VC DI ECDSA
+defines, in `vc_di_ecdsa/v1_0/selective_disclosure.py`.
 
 ### VCALM endpoints
 
