@@ -34,8 +34,9 @@ variables as a fallback:
 - ``issuers``: VCALM issuer instances, a list of objects with ``id`` and
   ``cryptosuites`` (for example ``[{"id": "rdfc", "cryptosuites":
   ["eddsa-rdfc-2022"]}]``). Default: ``rdfc``, ``jcs`` and ``multi`` (both
-  cryptosuites, two proofs per credential) and ``status`` (eddsa-rdfc-2022,
-  with a revocation BitstringStatusListEntry). An instance with ``status:
+  cryptosuites, two proofs per credential), ``ed25519-2020``
+  (Ed25519Signature2020) and ``status`` (eddsa-rdfc-2022, with a revocation
+  BitstringStatusListEntry). An instance with ``status:
   {"service": <status instance id>, "statusPurposes": [...]}`` adds one
   status entry per purpose; ``status.indexAllocator`` names the
   index-allocation context of those entries (VCALM E.1).

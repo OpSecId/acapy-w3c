@@ -9,6 +9,7 @@ import logging
 from acapy_agent.config.injection_context import InjectionContext
 
 from ...vc_data_integrity.v1_0.algorithms import register
+from .ed25519_signature_2020 import Ed25519Signature2020
 from .eddsa_jcs_2022 import EddsaJcs2022
 from .eddsa_rdfc_2022 import EddsaRdfc2022
 
@@ -21,8 +22,9 @@ SPEC = {
     "date": "2025-05-15",
 }
 
-# 3.1 Instantiate Cryptosuite: the suites, by cryptosuite name
-CRYPTOSUITES = (EddsaRdfc2022(), EddsaJcs2022())
+# 3.1 Instantiate Cryptosuite: the suites, by cryptosuite name, and
+# Appendix A Ed25519Signature2020, by its proof type
+CRYPTOSUITES = (EddsaRdfc2022(), EddsaJcs2022(), Ed25519Signature2020())
 for _suite in CRYPTOSUITES:
     register(_suite)
 

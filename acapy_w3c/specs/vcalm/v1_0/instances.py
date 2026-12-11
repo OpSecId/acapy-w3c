@@ -39,6 +39,8 @@ DEFAULT_ISSUERS = (
     {"id": "ecdsa-jcs-p256", "cryptosuites": ["ecdsa-jcs-2019"], "keyType": "P-256"},
     {"id": "ecdsa-jcs-p384", "cryptosuites": ["ecdsa-jcs-2019"], "keyType": "P-384"},
     {"id": "ecdsa-sd", "cryptosuites": ["ecdsa-sd-2023"], "keyType": "P-256"},
+    # VC DI EdDSA Appendix A, the earlier Ed25519Signature2020 suite
+    {"id": "ed25519-2020", "cryptosuites": ["Ed25519Signature2020"]},
     {
         "id": "status",
         "cryptosuites": ["eddsa-rdfc-2022"],

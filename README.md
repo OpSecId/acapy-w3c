@@ -152,7 +152,8 @@ acapy_w3c/
                             key_discovery.py (4), keys.py (4.2),
                             validation.py (5.4), media_types.py (6.1)
     vc_di_eddsa/v1_0/       common.py (3.1), eddsa_rdfc_2022.py (3.2),
-                            eddsa_jcs_2022.py (3.3)
+                            eddsa_jcs_2022.py (3.3),
+                            ed25519_signature_2020.py (Appendix A)
     vc_di_ecdsa/v1_0/       common.py (3.1), ecdsa_rdfc_2019.py (3.2),
                             ecdsa_jcs_2019.py (3.3),
                             selective_disclosure.py (3.4),
@@ -206,6 +207,19 @@ Cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa`, `vc_di_bbs` and
 `CRYPTOSUITES`) to the names it registers. Algorithms a specification
 shares between its cryptosuites go in `common.py`, or in
 `selective_disclosure.py` for the selective disclosure functions.
+
+`Ed25519Signature2020` (VC DI EdDSA, Appendix A) is the earlier suite whose
+proofs have their own type and no `cryptosuite`. It is registered by that
+proof type as well as by name, so an issuer instance can list it in
+`cryptosuites` (the default `ed25519-2020` instance does). When issuing, the
+`https://w3id.org/security/suites/ed25519-2020/v1` context is appended to a
+document whose contexts do not define the proof type (VC Data Integrity
+2.4.2 Context Injection). A verification method must be an
+`Ed25519VerificationKey2020` with a `z6Mk...` (`0xed01`) key. A did:key
+method can be expressed in that form or as `Multikey` (the did:key
+`publicKeyFormat` option), and the did:key driver here always gives
+`Multikey`, so a did:key `Multikey` method is accepted as its
+`Ed25519VerificationKey2020` form.
 
 `vc_di_quantum_resistant` defines eleven cryptosuites in four signature
 families, so it has one module per family (`mldsa.py`, `slhdsa.py`,
