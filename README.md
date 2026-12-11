@@ -28,6 +28,10 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 | [Recognized Entities](https://www.w3.org/TR/vc-recognized-entities/) | v1.0 | Working Draft, 2026-12-09 | `vc_recognized_entities` | none |
 | [VC Rendering Methods](https://www.w3.org/TR/vc-render-method/) | v1.0 | Working Draft, 2026-12-01 | `vc_render_method` | none |
 | [VC Barcodes](https://www.w3.org/TR/vc-barcodes/) | v1.0 | Working Draft, 2026-11-30 | `vc_barcodes` | none |
+| [Securing VCs using JOSE and COSE](https://www.w3.org/TR/vc-jose-cose/) | v1.0 | Recommendation, 2026-10-13 | `vc_jose_cose` | none |
+| [Quantum-Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant/) | v1.0 | First Public Working Draft, 2026-06-16 | `vc_di_quantum_resistant` | none |
+| [VC Forgery Defense](https://www.w3.org/TR/vc-forgery-defense/) | v1.0 | Working Draft, 2026-08-25 | `vc_forgery_defense` | none |
+| [VCALM](https://www.w3.org/TR/vcalm/) | v1.0 | Working Draft, 2026-12-07 | `vcalm` | 24 endpoints defined, not served yet |
 
 Packages are under `acapy_w3c.specs`. Each records the version and draft it
 follows in its `SPEC` metadata.
@@ -99,6 +103,14 @@ acapy_w3c/
     vc_render_method/v1_0/  models.py, algorithms.py (3.1-3.2)
     vc_barcodes/v1_0/       models.py, algorithms.py (3.1-3.2),
                             ecdsa_xi_2023.py (3.2.3)
+    vc_jose_cose/v1_0/      jose.py, sd_jwt.py, cose.py (3, 5.1-5.3),
+                            key_discovery.py (4), validation.py (5.4),
+                            media_types.py (6.1)
+    vc_di_quantum_resistant/v1_0/   common.py (3.1-3.2), mldsa.py, slhdsa.py,
+                            falcon.py, sqisign.py (3.3-3.6),
+                            selective_disclosure.py (3.7)
+    vc_forgery_defense/v1_0/        models.py, algorithms.py (5.1-5.3)
+    vcalm/v1_0/             routes.py (3.2-3.7, appendix E)
   tests/                    plugin-level tests
 docker/                     Dockerfile and default ACA-Py config
 ```
@@ -131,8 +143,21 @@ cryptosuite package registers its cryptosuites there in its `setup()`. A
 specification that defines a cryptosuite of its own does the same; for
 example, `vc_barcodes` registers `ecdsa-xi-2023`.
 
+`vc_di_quantum_resistant` is the first cryptosuite package. Its
+specification defines eleven cryptosuites in four signature families, so it
+has one module per family (`mldsa.py`, `slhdsa.py`, `falcon.py`,
+`sqisign.py`), each listing its cryptosuite names, plus `common.py` and
+`selective_disclosure.py` for the algorithms they share.
+
 Planned cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa` and
 `vc_di_bbs`.
+
+### VCALM endpoints
+
+`vcalm/v1_0/routes.py` defines a handler for each endpoint in the
+specification, but no server serves them yet. Unlike DID Resolution, most
+VCALM endpoints need authorization. Where they run and how they are
+authorized will be designed before they are served.
 
 ### JSON-LD
 

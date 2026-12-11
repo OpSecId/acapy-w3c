@@ -18,3 +18,14 @@ def test_spec_metadata(spec):
     metadata = spec.CURRENT_VERSION.SPEC
     assert metadata["url"].startswith("https://www.w3.org/TR/")
     assert {"title", "status", "date"} <= metadata.keys()
+
+
+def test_vcalm_routes_register():
+    from aiohttp import web
+
+    from acapy_w3c.specs.vcalm.v1_0 import routes
+
+    app = web.Application()
+    routes.register(app)
+    registered = [r for r in app.router.routes() if r.method != "HEAD"]
+    assert len(registered) == len(routes.ROUTES)

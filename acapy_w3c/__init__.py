@@ -15,8 +15,12 @@ from .specs import (
     vc_bitstring_status_list,
     vc_data_integrity,
     vc_data_model,
+    vc_di_quantum_resistant,
+    vc_forgery_defense,
+    vc_jose_cose,
     vc_recognized_entities,
     vc_render_method,
+    vcalm,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -25,10 +29,14 @@ SPECS = [
     did_resolution,
     vc_data_model,
     vc_data_integrity,
+    vc_di_quantum_resistant,
+    vc_jose_cose,
     vc_bitstring_status_list,
     vc_recognized_entities,
     vc_render_method,
     vc_barcodes,
+    vc_forgery_defense,
+    vcalm,
 ]
 
 
