@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<script>
+try {
+  const theme = localStorage.getItem('theme');
+  if(theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+} catch {}
+</script>
+<style>
+/* Theme. Brand color: --accent (set by the server from ui_accent); every
+   tint below is mixed from it, so one color rebrands the page. The accent
+   is kept for the logo, links, focus rings, selected toggles and chips, and
+   the short segment on the header rule.
+   Colors are light-dark(light, dark) pairs that follow color-scheme: the
+   system setting by default, or the visitor's choice via data-theme. */
+:root {
+  --bg: light-dark(#e6e7e9, #2b2d31); --surface: light-dark(#f1f2f3, #33353a);
+  --sunken: light-dark(#e9eaec, #2e3034); --border: light-dark(#d3d5d9, #43464c);
+  --text: light-dark(#1f2328, #e4e5e7); --muted: light-dark(#4f5560, #a8acb3);
+  --faint: light-dark(#767c86, #8a8f98);
+  --accent: light-dark(#1d4ed8, #76a5f7);
+  --ok: light-dark(#136c34, #4cb782); --warn: light-dark(#94480a, #d4a24c);
+  --err: light-dark(#b91c1c, #f08085);
+  --j-key: light-dark(#1e40af, #93b4f0); --j-str: light-dark(#166534, #9cc6a4);
+  --j-num: light-dark(#9a3412, #d9b27c); --j-lit: light-dark(#6d28d9, #b9a6e8);
+  --shadow: 0 1px 2px light-dark(rgb(16 24 40 / 0.04), transparent);
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 8px; --radius-sm: 6px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  color-scheme: light dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root {
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+/*{{brand}}*/
+
+* { box-sizing: border-box; }
+/* Scrollbars: thin, rounded, in the theme's colors (standard properties;
+   the ::-webkit-scrollbar rules are for browsers without them) */
+:root { --scroll: color-mix(in srgb, var(--muted) 35%, transparent);
+  --scroll-hover: color-mix(in srgb, var(--muted) 60%, transparent); }
+* { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+*:hover { scrollbar-color: var(--scroll-hover) transparent; }
+html { scrollbar-color: var(--scroll) var(--bg); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 999px;
+  border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-hover); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+html { scrollbar-gutter: stable; min-height: 100%;
+  --dots: color-mix(in srgb, var(--text) 11%, transparent);
+  background:
+    linear-gradient(to bottom, transparent, var(--bg) 520px),
+    radial-gradient(circle, var(--dots) 1px, transparent 1.5px) 0 0 / 16px 16px,
+    var(--bg); }
+body { margin: 0; color: var(--text); font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button, input, .chip, .card, .icon-btn, .text-btn, .segmented span,
+.options > summary::before, .count {
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease),
+    color 0.15s var(--ease), box-shadow 0.15s var(--ease), opacity 0.15s var(--ease),
+    transform 0.15s var(--ease);
+}
+main { max-width: 840px; margin: 0 auto; padding: 40px 20px 56px; }
+
+/* Header */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .theme { margin-left: auto; width: 30px; height: 30px; color: var(--muted);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.brand .theme:hover { color: var(--text); background: var(--sunken); }
+.brand .theme svg { width: 16px; height: 16px; }
+.mark { width: 28px; height: 28px; color: var(--accent); flex-shrink: 0; }
+header { position: relative; margin-bottom: 20px; padding-bottom: 14px;
+  border-bottom: 1px solid var(--border); }
+header::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 44px;
+  height: 2px; background: var(--accent); }
+header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+header p { margin: 6px 0 0; color: var(--muted); }
+.home { display: inline-flex; align-items: center; gap: 10px; color: var(--text);
+  border-radius: var(--radius-sm); }
+.home:hover { text-decoration: none; color: color-mix(in srgb, var(--text) 80%, var(--accent)); }
+
+/* Search */
+.search { display: flex; gap: 8px; }
+#did {
+  flex: 1; min-width: 0; padding: 10px 12px; font: 14px var(--mono); color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+#did::placeholder { color: var(--faint); }
+.did-wrap { position: relative; display: flex; flex: 1; min-width: 0; }
+/* Themed validation bubble (replaces the browser's own, which cannot be styled).
+   It floats below the input, so nothing on the page moves. */
+.bubble { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5;
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.3);
+  animation: rise 0.18s var(--ease) both; }
+.bubble[hidden] { display: none; }
+.bubble::before { content: ""; width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%;
+  background: var(--err); }
+.bubble::after { content: ""; position: absolute; top: -5px; left: 18px; width: 8px; height: 8px;
+  background: var(--surface); border: solid var(--border); border-width: 1px 0 0 1px;
+  transform: rotate(45deg); }
+#did[aria-invalid="true"], #did[aria-invalid="true"]:focus { border-color: var(--err);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 14%, transparent); }
+#did:focus { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
+#go {
+  position: relative; min-width: 96px; padding: 0 18px; font-weight: 550;
+  color: var(--bg); background: var(--text); border: 1px solid var(--text);
+  border-radius: var(--radius);
+}
+#go:hover { background: color-mix(in srgb, var(--text) 85%, var(--bg)); }
+#go .spinner { position: absolute; inset: 0; margin: auto; width: 16px; height: 16px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  opacity: 0; animation: spin 0.7s linear infinite; }
+#go.busy .label { opacity: 0; }
+#go.busy .spinner { opacity: 1; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 2px 8px; font: 12px var(--mono); border-radius: 4px; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.chip:hover { border-color: var(--accent-line); color: var(--text); }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent);
+  background: var(--accent-soft); }
+/* Example variations: one row per family, label left, chips right */
+.families { display: grid; border-top: 1px solid var(--border); }
+.family { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center;
+  gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.family:last-child { border-bottom: 0; padding-bottom: 0; }
+.family-name { font-size: 12.5px; color: var(--muted); }
+#families { display: contents; }
+.family > .segmented { justify-self: start; }
+.options + .options { margin-top: 8px; }
+
+/* Options */
+.options { margin-top: 10px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); interpolate-size: allow-keywords; }
+.options::details-content { block-size: 0; overflow: hidden;
+  transition: block-size 0.22s var(--ease), content-visibility 0.22s allow-discrete; }
+.options[open]::details-content { block-size: auto; }
+.options.instant::details-content { transition: none; }
+.options > summary {
+  display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer;
+  list-style: none; font-size: 13px; color: var(--muted); user-select: none;
+}
+.options > summary:hover { color: var(--text); }
+.options > summary::-webkit-details-marker { display: none; }
+.options > summary::before {
+  content: ""; width: 6px; height: 6px; margin: 0 2px; border: solid var(--faint);
+  border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+}
+.options[open] > summary::before { transform: rotate(45deg); }
+.count { min-width: 40px; padding: 0 6px; font-size: 11.5px; font-weight: 550; text-align: center;
+  border-radius: 4px; color: var(--muted); background: var(--sunken);
+  border: 1px solid var(--border); }
+.count.none { opacity: 0; }
+.options .panel { display: grid; gap: 14px; padding: 2px 12px 12px; }
+.group-title { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--faint);
+  text-transform: uppercase; letter-spacing: 0.06em; }
+.segmented { display: inline-flex; padding: 2px; gap: 2px; background: var(--sunken);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.segmented label { position: relative; }
+.segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segmented span { display: block; padding: 3px 10px; font-size: 12.5px; border-radius: 4px;
+  color: var(--muted); }
+.segmented label:hover span { color: var(--text); }
+.segmented input:checked + span { color: var(--accent); background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border); }
+.segmented input:focus-visible + span { outline: 2px solid var(--accent); }
+/* Option rows share the .family layout; the control is an input and a hint */
+.control { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; min-width: 0; }
+.control > input, .picker { width: 260px; max-width: 100%; }
+.control input {
+  padding: 5px 8px; font: 12.5px var(--mono); color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.control input:focus { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
+.control input:disabled { opacity: 0.45; cursor: not-allowed; background: var(--sunken); }
+.control small { color: var(--faint); font-size: 11.5px; }
+.control small.bad { color: var(--err); }
+/* versionTime: the browser's date-time picker, read and written as UTC */
+.picker { display: flex; align-items: center; gap: 6px; }
+.picker input { flex: 1; min-width: 0; }
+.picker .utc { font: 600 10.5px var(--mono); color: var(--faint); letter-spacing: 0.04em; }
+.panel-foot { display: flex; justify-content: space-between; align-items: center;
+  padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; }
+.link-btn { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; }
+.link-btn:hover { color: var(--accent); }
+
+/* Shared value + copy utilities */
+.value { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0;
+  vertical-align: middle; }
+.value .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 12.5px var(--mono); }
+.icon-btn {
+  display: inline-grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px;
+  padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint);
+}
+.icon-btn:hover { color: var(--text); background: var(--sunken); }
+.icon-btn.done, .text-btn.done { color: var(--ok); }
+.icon-btn svg, .text-btn svg { width: 13px; height: 13px; }
+.text-btn {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 2px 8px;
+  font-size: 12px; color: var(--muted); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.text-btn:hover { color: var(--text); border-color: var(--faint); }
+.text-btn.done { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+
+/* Results */
+#out { margin-top: 20px; display: grid; gap: 10px; transition: opacity 0.2s var(--ease); }
+#out.busy { opacity: 0.55; pointer-events: none; }
+#out.fresh > * { animation: rise 0.28s var(--ease) both; }
+#out.fresh > :nth-child(2) { animation-delay: 0.03s; }
+#out.fresh > :nth-child(3) { animation-delay: 0.06s; }
+#out.fresh > :nth-child(4) { animation-delay: 0.09s; }
+#out.fresh > :nth-child(5) { animation-delay: 0.12s; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+.status { padding: 10px 14px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); display: grid; gap: 8px; }
+.status.ok { box-shadow: inset 0 2px 0 var(--ok); }
+.status.warn { box-shadow: inset 0 2px 0 var(--warn); }
+.status.err { box-shadow: inset 0 2px 0 var(--err); }
+.status-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px var(--mono); }
+.badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; }
+.ok .badge { color: var(--ok); }
+.warn .badge { color: var(--warn); }
+.err .badge { color: var(--err); }
+.status .label { font-weight: 600; }
+.status .meta { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+.request { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 4px 4px 8px;
+  background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.request .verb { font: 600 11px var(--mono); color: var(--muted); }
+.request .value { flex: 1; }
+.request .value .text { font-size: 12px; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  min-width: 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--sunken);
+  border-radius: var(--radius) var(--radius) 0 0; }
+.card h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; }
+.card .spec { white-space: nowrap; }
+.head-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* JSON on/off toggle in a card header */
+.json-toggle { padding: 0 6px; font: 11px/18px var(--mono); color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.json-toggle:hover { color: var(--text); border-color: var(--faint); }
+.json-toggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft);
+  border-color: var(--accent-line); }
+.card-body[hidden] { display: none; }
+.json-view { position: relative; min-width: 0; }
+.json-view pre { margin: 0; padding-right: 36px; }
+.json-view > .icon-btn { position: absolute; top: 6px; right: 6px; background: var(--surface);
+  border: 1px solid var(--border); }
+.card .spec a, .status .spec a, footer nav a { display: inline-block; padding: 0 6px; font: 11px/18px var(--mono);
+  color: var(--muted); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px; }
+.card .spec a:hover, .status .spec a:hover, footer nav a:hover { color: var(--accent); border-color: var(--accent-line);
+  text-decoration: none; }
+.card-body { padding: 10px 14px; display: grid; gap: 10px; min-width: 0; }
+.empty { margin: 0; color: var(--muted); font-size: 13px; }
+.rows { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
+  gap: 4px 16px; margin: 0; align-items: center; }
+.rows dt { color: var(--muted); font-size: 12.5px; }
+.rows dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.plain { font: 12.5px var(--mono); }
+.problem { padding: 8px 12px; background: var(--sunken); border: 1px solid var(--border);
+  border-left: 2px solid var(--err); border-radius: var(--radius-sm); }
+.problem strong { color: var(--err); }
+.problem strong a { color: inherit; }
+.problem p { margin: 2px 0 0; font-size: 13px; }
+.problem .detail { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.section-title { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--faint);
+  text-transform: uppercase; letter-spacing: 0.06em; }
+.section-title a { color: inherit; }
+.section-title a:hover { color: var(--accent); }
+.items { display: grid; gap: 6px; }
+.item { display: grid; gap: 2px; padding: 8px 10px; min-width: 0; background: var(--sunken);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.item-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pill { flex-shrink: 0; padding: 0 6px; font: 11.5px var(--mono); border-radius: 4px;
+  color: var(--muted); background: var(--surface); border: 1px solid var(--border); }
+.item .value .text { color: var(--muted); font-size: 12px; }
+.item-head .value .text { color: var(--text); font-size: 12.5px; font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { padding: 0 6px; font: 12px var(--mono); border-radius: 4px; color: var(--text);
+  background: var(--sunken); border: 1px solid var(--border); max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+pre { margin: 8px 0 0; padding: 10px 12px; overflow: auto; max-height: 520px;
+  overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 12px/1.6 var(--mono); background: var(--sunken); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); }
+.j-k { color: var(--j-key); } .j-s { color: var(--j-str); } .j-n { color: var(--j-num); }
+.j-l { color: var(--j-lit); }
+.j-s.short { text-decoration: underline dotted color-mix(in srgb, var(--j-str) 50%, transparent);
+  text-underline-offset: 3px; cursor: help; }
+footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--border);
+  color: var(--faint); font-size: 12.5px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+@media (max-width: 640px) {
+  main { padding-top: 24px; }
+  .search { flex-direction: column; }
+  #go { padding: 9px; }
+  .family { grid-template-columns: minmax(0, 1fr); }
+  .rows { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .rows dd { margin-bottom: 6px; }
+  .status .meta { margin-left: 0; flex-basis: 100%; }
+  .card-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .item-head { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::details-content {
+    animation: none !important; transition: none !important;
+  }
+  #go .spinner { animation: spin 1.6s linear infinite !important; }
+}
+/* Dashboard */
+main { max-width: 920px; }
+.brand .home { flex-shrink: 0; }
+.brand h1 { white-space: nowrap; }
+.brand .session { margin-left: auto; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.brand .session + .theme { margin-left: 0; }
+.session .field { width: 280px; padding: 4px 8px; font-size: 12.5px; }
+.who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.who .value .text { font-size: 12px; color: var(--muted); }
+nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+nav.tabs a { padding: 2px 10px; font-size: 13px; color: var(--muted); border: 1px solid transparent;
+  border-radius: var(--radius-sm); }
+nav.tabs a:hover { color: var(--text); background: var(--sunken); text-decoration: none; }
+nav.tabs a[aria-current="page"] { color: var(--accent); background: var(--accent-soft);
+  border-color: var(--accent-line); }
+.field { width: 100%; min-width: 0; padding: 7px 10px; font: 12.5px var(--mono); color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.field::placeholder { color: var(--faint); }
+.field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea.field { min-height: 150px; resize: vertical; line-height: 1.55; }
+textarea.field.short { min-height: 70px; }
+.btn { padding: 5px 14px; font-size: 13px; font-weight: 550; color: var(--bg); background: var(--text);
+  border: 1px solid var(--text); border-radius: var(--radius-sm); white-space: nowrap; }
+.btn:hover { background: color-mix(in srgb, var(--text) 85%, var(--bg)); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.quiet { color: var(--text); background: var(--surface); border-color: var(--border); }
+.btn.quiet:hover { border-color: var(--faint); }
+.btn.danger { color: var(--err); background: var(--surface);
+  border-color: color-mix(in srgb, var(--err) 45%, var(--border)); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.actions .grow { flex: 1; }
+.note { margin: 0; color: var(--muted); font-size: 12.5px; }
+.note code, .hint code { font: 12px var(--mono); }
+.locked { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--faint);
+  font-size: 12.5px; }
+.locked::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stat { display: grid; gap: 2px; padding: 10px 14px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); }
+.stat:hover { text-decoration: none; border-color: var(--accent-line); }
+.stat b { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.stat span { color: var(--muted); font-size: 12px; }
+a.item:hover { text-decoration: none; border-color: var(--accent-line); }
+.item-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 12px; }
+.pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+.pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
+.pill.err { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, var(--border)); }
+.pill.accent { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+.api { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 3px 12px;
+  margin: 0; align-items: center; font: 12px var(--mono); }
+.api .verb { color: var(--muted); font-weight: 600; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
+  font-size: 12.5px; background: var(--sunken); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); cursor: pointer; }
+.checks input { margin: 0; accent-color: var(--accent); }
+#permissions { margin: 0 0 4px; }
+#permissions[hidden] { display: none; }
+@media (max-width: 640px) {
+  .brand { flex-wrap: wrap; }
+  .session .field { width: 100%; }
+  .api { grid-template-columns: max-content minmax(0, 1fr); }
+  .api .level { grid-column: 2; margin-bottom: 4px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <a class="home" href="/" data-nav title="Implementation">
+      <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="3" y="3" width="26" height="26" rx="7" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5"/>
+        <rect x="8.5" y="8.5" width="15" height="15" rx="4" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5"/>
+        <rect x="13" y="13" width="6" height="6" rx="1.5" fill="currentColor"/>
+      </svg>
+      <h1>{{title}}</h1>
+      </a>
+      <div class="session" id="session"></div>
+      <button type="button" class="icon-btn theme" id="theme"></button>
+    </div>
+    <p>{{tagline}}, following
+      <a href="https://www.w3.org/TR/vcalm/" target="_blank" rel="noopener">W3C VCALM</a>.</p>
+    <nav class="tabs" id="tabs">
+      <a href="/" data-nav>Implementation</a>
+      <a href="/workflows" data-nav>Workflows</a>
+      <a href="/interactions" data-nav>Interactions</a>
+      <a href="/credentials" data-nav>Credentials</a>
+      <a href="/presentations" data-nav>Presentations</a>
+      <a href="/status-lists" data-nav>Status lists</a>
+      <a href="/identifiers" data-nav>Identifiers</a>
+    </nav>
+  </header>
+  <section class="card" id="permissions" hidden></section>
+  <div id="out" aria-live="polite"></div>
+  <footer>
+    Sign in with a <code>did:key</code> to read; sign a challenge with its key to create and manage.
+    <nav>
+      <a href="https://www.w3.org/TR/vcalm/" target="_blank" rel="noopener">VCALM</a>
+      <a href="https://www.w3.org/TR/vc-data-model-2.0/" target="_blank" rel="noopener">VC Data Model 2.0</a>
+      <a href="https://www.w3.org/TR/vc-di-eddsa/" target="_blank" rel="noopener">EdDSA Cryptosuites</a>
+      <a href="https://www.w3.org/TR/vc-bitstring-status-list/" target="_blank" rel="noopener">Bitstring Status List</a>
+    </nav>
+  </footer>
+</main>
+<script>
+const VCALM = 'https://www.w3.org/TR/vcalm/';
+const JSON_STRING_MAX = 72;
+const $ = id => document.getElementById(id);
+const out = $('out');
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for(const [key, value] of Object.entries(attrs)) {
+    if(key === 'class') node.className = value;
+    else if(key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  }
+  for(const child of children.flat(Infinity)) {
+    if(child === null || child === undefined || child === false || child === '') continue;
+    node.append(child instanceof Node ? child : String(child));
+  }
+  return node;
+}
+const link = (href, text) => el('a', {href, target: '_blank', rel: 'noopener', text});
+
+const ICONS = {
+  copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
+  light: ['M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M12 2v2', 'M12 20v2', 'M4.9 4.9l1.4 1.4',
+    'M17.7 17.7l1.4 1.4', 'M2 12h2', 'M20 12h2', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4'],
+  dark: ['M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'],
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for(const [key, value] of Object.entries({viewBox: '0 0 24 24', fill: 'none',
+    stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round',
+    'stroke-linejoin': 'round', 'aria-hidden': 'true'})) {
+    svg.setAttribute(key, value);
+  }
+  for(const d of ICONS[name]) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+// ---- Theme toggle: light <-> dark. With no saved choice the page follows
+// the OS (no data-theme); a click saves the other theme, which the script
+// in <head> applies on later visits.
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function shownTheme() {
+  return document.documentElement.dataset.theme || (systemDark.matches ? 'dark' : 'light');
+}
+function showTheme() {
+  const button = document.getElementById('theme');
+  const theme = shownTheme();
+  const other = theme === 'dark' ? 'light' : 'dark';
+  button.replaceChildren(icon(theme));
+  button.setAttribute('aria-label', `Switch to ${other} theme`);
+  button.title = `Switch to ${other} theme`;
+}
+document.getElementById('theme').addEventListener('click', () => {
+  const next = shownTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch {}
+  showTheme();
+});
+systemDark.addEventListener('change', showTheme);
+showTheme();
+
+// ---- Shared utilities: clipboard, truncation, copyable values
+async function writeClipboard(text) {
+  if(navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text);
+  }
+  const area = el('textarea', {readonly: '', 'aria-hidden': 'true'});
+  area.value = text;
+  area.className = 'mono';
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand('copy');
+  area.remove();
+  if(!ok) throw new Error('copy failed');
+}
+
+// One copy control for the whole page: an icon button, or with a label a
+// text button. Only the icon changes on copy, so the size never does.
+function copyButton(text, {label = '', title = 'Copy'} = {}) {
+  const button = el('button', {type: 'button', class: label ? 'text-btn' : 'icon-btn',
+    title, 'aria-label': title});
+  const glyph = name => button.firstChild ? button.firstChild.replaceWith(icon(name))
+    : button.prepend(icon(name));
+  glyph('copy');
+  if(label) button.append(label);
+  let timer;
+  button.addEventListener('click', async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    clearTimeout(timer);
+    try {
+      await writeClipboard(typeof text === 'function' ? text() : text);
+      button.classList.add('done');
+      glyph('check');
+      button.setAttribute('aria-label', 'Copied');
+    } catch {
+      button.setAttribute('aria-label', 'Copy failed');
+    }
+    timer = setTimeout(() => {
+      button.classList.remove('done');
+      glyph('copy');
+      button.setAttribute('aria-label', title);
+    }, 1400);
+  });
+  return button;
+}
+
+// Keep the start and the end of long identifiers: both carry meaning.
+function truncateMiddle(text, max) {
+  if(text.length <= max) return text;
+  const keep = max - 1;
+  const head = Math.ceil(keep * 0.55);
+  return text.slice(0, head) + '…' + text.slice(text.length - (keep - head));
+}
+
+// A value that shows truncated, with its full text on hover and a copy button.
+function copyable(text, {max = 64, display, copy = true} = {}) {
+  text = String(text);
+  const shown = truncateMiddle(display ?? text, max);
+  return el('span', {class: 'value'},
+    el('span', {class: 'text', title: text, text: shown}),
+    copy && copyButton(text, {title: 'Copy value'}));
+}
+
+function valueNode(value, max) {
+  if(typeof value === 'string') return copyable(value, {max});
+  if(typeof value === 'object' && value !== null) return copyable(JSON.stringify(value), {max});
+  return el('span', {class: 'plain', text: String(value)});
+}
+
+// ---- JSON view
+function jsonView(value) {
+  const text = JSON.stringify(value, null, 2);
+  const pre = el('pre');
+  const token = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  let last = 0;
+  for(const match of text.matchAll(token)) {
+    pre.append(text.slice(last, match.index));
+    const cls = match[1] ? (match[2] ? 'j-k' : 'j-s') : match[3] ? 'j-l' : 'j-n';
+    const literal = match[1] || match[0];
+    if(cls === 'j-s' && literal.length > JSON_STRING_MAX) {
+      // Long values (keys, DIDs) are shortened here; Copy gives the full JSON
+      pre.append(el('span', {class: 'j-s short', title: JSON.parse(literal),
+        text: truncateMiddle(literal, JSON_STRING_MAX)}));
+    } else {
+      pre.append(el('span', {class: cls, text: literal}));
+    }
+    if(match[2]) pre.append(match[2]);
+    last = match.index + match[0].length;
+  }
+  pre.append(text.slice(last));
+  return pre;
+}
+
+// ---- Result rendering
+function card(title, specHref, specLabel, ...body) {
+  return el('article', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h2', {text: title}),
+      specHref && el('span', {class: 'spec'}, link(specHref, specLabel))),
+    el('div', {class: 'card-body'}, ...body));
+}
+
+// A card whose body shows its JSON while the JSON toggle is on. The choice
+// is kept per card (key) until the page is reloaded.
+const VIEWS = {};
+function viewCard(key, title, specHref, specLabel, value, ...ui) {
+  const json = JSON.stringify(value ?? null, null, 2);
+  const uiBody = el('div', {class: 'card-body'}, ...ui);
+  const jsonBody = el('div', {class: 'card-body'}, el('div', {class: 'json-view'},
+    copyButton(json, {title: 'Copy JSON'}), jsonView(value ?? null)));
+  const toggle = el('button', {type: 'button', class: 'json-toggle', text: 'JSON',
+    title: `Show ${title} as JSON`});
+  const show = json => {
+    VIEWS[key] = json;
+    uiBody.hidden = json;
+    jsonBody.hidden = !json;
+    toggle.setAttribute('aria-pressed', String(json));
+  };
+  toggle.addEventListener('click', () => show(!VIEWS[key]));
+  show(Boolean(VIEWS[key]));
+  return el('article', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h2', {text: title}),
+      el('div', {class: 'head-tools'},
+        toggle,
+        specHref && el('span', {class: 'spec'}, link(specHref, specLabel)))),
+    uiBody, jsonBody);
+}
+
+function rows(entries) {
+  if(entries.length === 0) {
+    return el('p', {class: 'empty', text: 'Empty metadata structure'});
+  }
+  return el('dl', {class: 'rows'}, entries.map(([key, value]) => [
+    el('dt', {text: key}),
+    el('dd', {}, Array.isArray(value) ? value.map(item => valueNode(item, 60))
+      : valueNode(value, 60))]));
+}
+
+function metadataRows(object, skip = []) {
+  return rows(Object.entries(object || {}).filter(([key]) => !skip.includes(key)));
+}
+
+function section(title, href, ...children) {
+  return el('div', {},
+    el('h3', {class: 'section-title'}, href ? link(href, title) : title), ...children);
+}
+
+// ---- Dashboard
+const VC_V2 = 'https://www.w3.org/ns/credentials/v2';
+const LEVELS = {open: 'open', read: 'read', create: 'create', manage: 'manage'};
+// The API of this dashboard: method, path, access level
+const API = [
+  ['GET', '/identifiers', 'read'], ['GET', '/identifiers/{did}', 'open'],
+  ['GET', '/interactions', 'read'], ['POST', '/interactions', 'create'],
+  ['GET', '/interactions/{interactionId}?iuv=1', 'open'],
+  ['GET', '/interactions/{interactionId}/protocols', 'open'],
+  ['GET', '/workflows', 'read'], ['POST', '/workflows', 'create'],
+  ['GET', '/workflows/{workflowId}', 'read'],
+  ['GET', '/workflows/{workflowId}/exchanges', 'read'],
+  ['POST', '/workflows/{workflowId}/exchanges', 'create'],
+  ['GET', '/workflows/{workflowId}/exchanges/{exchangeId}', 'read'],
+  ['POST', '/workflows/{workflowId}/exchanges/{exchangeId}', 'open'],
+  ['GET', '/workflows/{workflowId}/exchanges/{exchangeId}/vpr', 'open'],
+  ['GET', '/credentials', 'read'], ['POST', '/credentials/issue', 'create'],
+  ['POST', '/credentials/verify', 'read'], ['POST', '/credentials/status', 'manage'],
+  ['GET', '/credentials/{credentialId}', 'read'],
+  ['DELETE', '/credentials/{credentialId}', 'manage'],
+  ['GET', '/presentations', 'read'], ['POST', '/presentations', 'create'],
+  ['POST', '/presentations/verify', 'read'],
+  ['GET', '/status-lists', 'read'], ['POST', '/status-lists', 'create'],
+  ['GET', '/status-lists/{statusListId}', 'open'],
+];
+const LEVEL_TONE = {open: '', read: 'accent', create: 'warn', manage: 'err'};
+
+let session = {did: null, scopes: []};
+const can = level => level === 'open' || session.scopes.includes(level);
+
+async function api(method, path, body) {
+  const init = {method, credentials: 'same-origin', headers: {Accept: 'application/json'}};
+  if(body !== undefined) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = typeof body === 'string' ? body : JSON.stringify(body);
+  }
+  const started = performance.now();
+  const response = await fetch(path, init);
+  const text = await response.text();
+  let data = null;
+  if(text) {
+    try { data = JSON.parse(text); } catch { data = text; }
+  }
+  return {method, path, status: response.status, ok: response.ok, data,
+    location: response.headers.get('Location'), ms: Math.round(performance.now() - started)};
+}
+
+// Same-origin links move within the page
+const nav = (href, text, attrs = {}) => el('a', {href, 'data-nav': '', text, ...attrs});
+const pathOf = url => {
+  try {
+    const parsed = new URL(url, location.href);
+    return parsed.origin === location.origin ? parsed.pathname + parsed.search : null;
+  } catch { return null; }
+};
+const enc = encodeURIComponent;
+function go(path) {
+  if(path !== location.pathname + location.search) history.pushState({}, '', path);
+  render();
+}
+document.addEventListener('click', event => {
+  const anchor = event.target.closest('a[data-nav]');
+  if(!anchor || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+  event.preventDefault();
+  go(anchor.getAttribute('href'));
+});
+addEventListener('popstate', render);
+
+// ---- Building blocks
+// A spec link's label: the spec's short name and the section fragment
+const SPEC_NAMES = [[VCALM, 'VCALM'], ['https://www.w3.org/TR/did-resolution/', 'DID Resolution'],
+  ['https://www.w3.org/TR/vc-bitstring-status-list/', 'Bitstring Status List'],
+  ['https://github.com/', 'repository']];
+function specLabel(href) {
+  const [base, fragment] = href.split('#');
+  const name = (SPEC_NAMES.find(([prefix]) => href.startsWith(prefix)) || [, 'spec'])[1];
+  return fragment ? `${name} §${fragment}` : name;
+}
+function panel(title, specHref, ...body) {
+  return el('article', {class: 'card'},
+    el('div', {class: 'card-head'}, el('h2', {text: title}),
+      specHref ? el('span', {class: 'spec'}, link(specHref, specLabel(specHref))) : ''),
+    el('div', {class: 'card-body'}, ...body));
+}
+function jsonPanel(key, title, specHref, value, ...ui) {
+  return viewCard(key, title, specHref, specHref ? specLabel(specHref) : '',
+    value, ...(ui.length ? ui : [el('div', {class: 'json-view'},
+      copyButton(JSON.stringify(value, null, 2), {title: 'Copy JSON'}), jsonView(value))]));
+}
+function pill(text, tone = '') {
+  return el('span', {class: `pill ${tone}`.trim(), text});
+}
+function problemBox(data, status) {
+  if(typeof data !== 'object' || data === null) {
+    return el('div', {class: 'problem'}, el('strong', {text: `HTTP ${status}`}),
+      data && el('p', {class: 'detail', text: String(data)}));
+  }
+  const errors = Array.isArray(data.errors) ? data.errors : [];
+  return el('div', {class: 'problem'},
+    el('strong', {text: data.title || `HTTP ${status}`}),
+    data.detail && el('p', {class: 'detail', text: data.detail}),
+    errors.map(error => el('p', {class: 'detail',
+      text: [error.title, error.detail].filter(Boolean).join(': ') || JSON.stringify(error)})));
+}
+// The outcome of a request: status line, then the body
+function outcome(result, {title} = {}) {
+  const tone = result.ok ? 'ok' : result.status >= 500 ? 'err' : 'warn';
+  const location = result.location;
+  const target = location && pathOf(location);
+  return el('div', {class: `status ${tone}`},
+    el('div', {class: 'status-top'},
+      el('span', {class: 'badge', text: String(result.status)}),
+      el('span', {class: 'label', text: title || (result.ok ? 'Done' : 'Refused')}),
+      el('span', {class: 'meta', text: `${result.method} ${result.path} · ${result.ms} ms`})),
+    location && el('div', {class: 'request'}, el('span', {class: 'verb', text: 'Location'}),
+      target ? el('span', {class: 'value'}, nav(target, location, {class: 'text'}),
+        copyButton(location, {title: 'Copy URL'})) : copyable(location, {max: 90})),
+    !result.ok && result.data && problemBox(result.data, result.status),
+    result.ok && result.data !== null && el('div', {class: 'json-view'},
+      copyButton(typeof result.data === 'string' ? result.data
+        : JSON.stringify(result.data, null, 2), {title: 'Copy response'}),
+      typeof result.data === 'string' ? el('pre', {text: result.data}) : jsonView(result.data)));
+}
+// What a refused read looks like
+function refused(result, what) {
+  if(result.status === 401) {
+    return panel('Sign in', null, el('p', {class: 'note',
+      text: `Sign in with a did:key (top right) to see ${what}. Signing in gives read access.`}));
+  }
+  return panel(what[0].toUpperCase() + what.slice(1), null, outcome(result));
+}
+function locked(level) {
+  return el('p', {class: 'locked', text: session.did
+    ? `This needs the ${level} permission: add it from your session (top right).`
+    : `Sign in, then add the ${level} permission to use this.`});
+}
+// A form: a JSON body, a button, and the outcome below
+function jsonForm({level, label, method = 'POST', path, body, rows: lines, onDone, extra}) {
+  const area = el('textarea', {class: `field${lines === 'short' ? ' short' : ''}`,
+    spellcheck: 'false', 'aria-label': `${label} request body`});
+  area.value = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+  const result = el('div', {class: 'items'});
+  const button = el('button', {type: 'button', class: 'btn', text: label});
+  if(!can(level)) button.disabled = true;
+  button.addEventListener('click', async () => {
+    let parsed;
+    try { parsed = area.value.trim() ? JSON.parse(area.value) : {}; } catch(error) {
+      result.replaceChildren(problemBox({title: 'Not JSON', detail: error.message}, 0));
+      return;
+    }
+    button.disabled = true;
+    try {
+      const response = await api(method, typeof path === 'function' ? path() : path, parsed);
+      result.replaceChildren(outcome(response));
+      if(response.ok && onDone) onDone(response, result);
+    } finally {
+      button.disabled = !can(level);
+    }
+  });
+  return [area, el('div', {class: 'actions'}, button, extra, !can(level) && locked(level)), result];
+}
+function item(href, title, meta, ...tags) {
+  return el(href ? 'a' : 'div', href ? {class: 'item', href, 'data-nav': ''} : {class: 'item'},
+    el('div', {class: 'item-head'}, ...tags, el('span', {class: 'value'},
+      el('span', {class: 'text', title, text: truncateMiddle(title, 80)}))),
+    meta && el('div', {class: 'item-meta'}, meta));
+}
+const when = value => value ? new Date(typeof value === 'number' ? value * 1000 : value)
+  .toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z') : '';
+const listOrEmpty = (list, text) => list.length ? el('div', {class: 'items'}, list)
+  : el('p', {class: 'empty', text});
+
+// ---- Session
+function renderSession() {
+  const box = $('session');
+  if(!session.did) {
+    const input = el('input', {class: 'field', type: 'text', spellcheck: 'false',
+      placeholder: 'did:key:z6Mk…', 'aria-label': 'did:key to sign in with'});
+    const button = el('button', {type: 'button', class: 'btn quiet', text: 'Sign in'});
+    const signIn = async () => {
+      const did = input.value.trim();
+      if(!did) { input.focus(); return; }
+      const result = await api('POST', '/session', {did});
+      if(result.ok) {
+        session = result.data;
+        renderSession();
+        render();
+      } else {
+        input.setAttribute('aria-invalid', 'true');
+        input.title = result.data && result.data.detail || 'Sign in refused';
+      }
+    };
+    button.addEventListener('click', signIn);
+    input.addEventListener('keydown', event => { if(event.key === 'Enter') signIn(); });
+    box.replaceChildren(input, button);
+    $('permissions').hidden = true;
+    return;
+  }
+  const toggle = el('button', {type: 'button', class: 'btn quiet', text: 'Permissions'});
+  toggle.addEventListener('click', () => {
+    const shown = $('permissions').hidden;
+    $('permissions').hidden = !shown;
+    if(shown) renderPermissions();
+  });
+  const leave = el('button', {type: 'button', class: 'btn quiet', text: 'Sign out'});
+  leave.addEventListener('click', async () => {
+    await api('DELETE', '/session');
+    session = {did: null, scopes: []};
+    renderSession();
+    render();
+  });
+  box.replaceChildren(el('span', {class: 'who'}, copyable(session.did, {max: 26}),
+    session.scopes.map(scope => pill(scope, LEVEL_TONE[scope]))), toggle, leave);
+}
+
+function renderPermissions() {
+  const section = $('permissions');
+  const missing = (session.grantable || []).filter(scope => !session.scopes.includes(scope));
+  const head = el('div', {class: 'card-head'}, el('h2', {text: 'Permissions'}),
+    el('span', {class: 'spec'}, el('span', {class: 'pill', text: `expires ${when(session.expires)}`})));
+  const body = el('div', {class: 'card-body'},
+    el('dl', {class: 'rows'},
+      el('dt', {text: 'DID'}), el('dd', {}, copyable(session.did, {max: 70})),
+      el('dt', {text: 'Has'}), el('dd', {}, session.scopes.map(s => pill(s, LEVEL_TONE[s]))),
+      el('dt', {text: 'Can add'}), el('dd', {}, missing.length ? missing.map(s => pill(s))
+        : el('span', {class: 'note', text: session.grantable && session.grantable.length
+          ? 'Nothing: this session has every permission granted to the DID.'
+          : 'Nothing: the dashboard grants this DID no more than read (dashboard.grants).'}))));
+  section.replaceChildren(head, body);
+  if(!missing.length) return;
+  const boxes = missing.map(scope => el('label', {},
+    el('input', {type: 'checkbox', value: scope, checked: ''}), scope));
+  const ask = el('button', {type: 'button', class: 'btn quiet', text: 'Get a challenge'});
+  const step2 = el('div', {class: 'items'});
+  body.append(el('div', {class: 'actions'}, el('div', {class: 'checks'}, boxes), ask));
+  body.append(step2);
+  ask.addEventListener('click', async () => {
+    const scopes = boxes.map(label => label.firstChild).filter(box => box.checked)
+      .map(box => box.value);
+    if(!scopes.length) return;
+    const result = await api('POST', '/session/challenge', {scopes});
+    if(!result.ok) { step2.replaceChildren(outcome(result)); return; }
+    const challenge = result.data.challenge;
+    const signature = el('input', {class: 'field', type: 'text', spellcheck: 'false',
+      placeholder: 'z… (Ed25519 signature, multibase base58btc, base64url or hex)',
+      'aria-label': 'Signature'});
+    const add = el('button', {type: 'button', class: 'btn', text: 'Add permissions'});
+    const message = el('div', {class: 'items'});
+    add.addEventListener('click', async () => {
+      const response = await api('POST', '/session/signature',
+        {signature: signature.value.trim()});
+      if(!response.ok) { message.replaceChildren(outcome(response)); return; }
+      session = response.data;
+      renderSession();
+      renderPermissions();
+      render();
+    });
+    step2.replaceChildren(
+      el('div', {class: 'json-view'}, copyButton(challenge, {title: 'Copy challenge'}),
+        el('pre', {text: challenge})),
+      el('p', {class: 'note hint'}, 'Sign the challenge, exactly as copied, with the DID\'s key. ',
+        'With the key file the dashboard CLI made: ',
+        el('code', {text: 'python -m acapy_w3c.dashboard.sign KEYFILE'}),
+        ' then paste the challenge and end with Ctrl-D. It prints the signature, never the key.'),
+      el('div', {class: 'actions'}, signature, add),
+      message);
+    signature.focus();
+  });
+}
+
+// ---- Views
+async function viewImplementation() {
+  const result = await api('GET', '/implementation');
+  if(!result.ok) {
+    return [panel('This implementation', VCALM, el('p', {class: 'note', text:
+      'A VCALM implementation, its instances and the W3C test suites it runs. '
+      + 'Sign in with a did:key to read it; add create or manage by signing a challenge.'})),
+      apiPanel()];
+  }
+  const data = result.data;
+  const [workflows, interactions, lists, credentials] = await Promise.all(
+    ['/workflows', '/interactions', '/status-lists', '/credentials'].map(path => api('GET', path)));
+  const count = r => r.ok && Array.isArray(r.data) ? String(r.data.length) : '–';
+  const stat = (href, value, label) => el('a', {class: 'stat', href, 'data-nav': ''},
+    el('b', {text: value}), el('span', {text: label}));
+  const blocks = [
+    el('div', {class: 'stats'},
+      stat('/workflows', count(workflows), 'workflows'),
+      stat('/interactions', count(interactions), 'interaction URLs'),
+      stat('/credentials', count(credentials), 'stored credentials'),
+      stat('/status-lists', count(lists), 'status lists')),
+    jsonPanel('implementation', 'Implementation', VCALM, data,
+      rows([['name', data.name], ['base URL', data.baseUrl],
+        ...Object.entries(data.issuers).map(([id, did]) => [`issuer ${id}`, did]),
+        ...(data.oauth2 ? [['token endpoint', data.oauth2.tokenEndpoint],
+          ['client id', data.oauth2.clientId],
+          ['client secret', `environment variable ${data.oauth2.clientSecret}`]] : [])])),
+  ];
+  for(const suite of data.suites) {
+    const roles = Object.entries(suite.implementation)
+      .filter(([, value]) => Array.isArray(value))
+      .flatMap(([role, entries]) => entries.map(entry => [role,
+        el('span', {class: 'value'}, copyable(entry.endpoint, {max: 60}),
+          (entry.tags || []).map(tag => pill(tag, 'accent')))]));
+    const repo = suite.repository;
+    const steps = `git clone ${repo}.git\ncd ${repo.split('/').pop()}\nnpm install\n`
+      + `# save localConfig.cjs here\n`
+      + (suite.implementation.oauth2 ? `export ${suite.implementation.oauth2.clientSecret}=…\n` : '')
+      + 'npm test';
+    blocks.push(jsonPanel(`suite-${suite.id}`, suite.title, repo, suite.implementation,
+      suite.note && el('p', {class: 'note', text: suite.note}),
+      roles.length ? el('dl', {class: 'rows'}, roles.map(([role, node]) =>
+        [el('dt', {text: role}), el('dd', {}, node)])) : el('p', {class: 'empty',
+        text: 'No instance fits this suite.'}),
+      section('localConfig.cjs', null, el('div', {class: 'json-view'},
+        copyButton(suite.localConfig, {title: 'Copy localConfig.cjs'}),
+        el('pre', {text: suite.localConfig}))),
+      section('Run', null, el('div', {class: 'json-view'},
+        copyButton(steps, {title: 'Copy commands'}), el('pre', {text: steps})))));
+  }
+  blocks.push(apiPanel());
+  return blocks;
+}
+
+function apiPanel() {
+  return panel('API', VCALM + '#http-api', el('p', {class: 'note', text:
+    'Open endpoints need nothing; the others need a session or an OAuth 2.0 Bearer '
+    + 'token with the scope shown. Each instance is also served at /issuers/{id}, '
+    + '/verifiers/{id}, /holders/{id} and /statuses/{id}, for the test suites.'}),
+    el('div', {class: 'api'}, API.map(([verb, path, level]) => [
+      el('span', {class: 'verb', text: verb}), el('span', {text: path}),
+      el('span', {class: 'level'}, pill(level, LEVEL_TONE[level]))])));
+}
+
+const TEMPLATES = {
+  'DID authentication': {
+    initialStep: 'auth',
+    steps: {auth: {
+      createChallenge: true,
+      verifiablePresentationRequest: {
+        query: [{type: 'DIDAuthentication', acceptedMethods: [{method: 'key'}],
+          acceptedCryptosuites: [{cryptosuite: 'eddsa-rdfc-2022'}]}],
+        domain: location.origin
+      }
+    }}
+  },
+  'Issue after DID authentication': {
+    initialStep: 'auth',
+    steps: {
+      auth: {
+        createChallenge: true,
+        verifiablePresentationRequest: {
+          query: [{type: 'DIDAuthentication', acceptedMethods: [{method: 'key'}],
+            acceptedCryptosuites: [{cryptosuite: 'eddsa-rdfc-2022'}]}],
+          domain: location.origin
+        },
+        nextStep: 'deliver'
+      },
+      deliver: {issueRequests: [{credentialTemplateId: 'credential', result: 'issued'}]}
+    },
+    credentialTemplates: [{id: 'credential', type: 'jsonata', template:
+      `{"credential": {"@context": ["${VC_V2}"], "type": ["VerifiableCredential"], `
+      + '"credentialSubject": {"id": results.auth.verifiablePresentation.holder, "name": name}}}'}]
+  },
+  'Request a credential': {
+    initialStep: 'request',
+    steps: {request: {
+      createChallenge: true,
+      verifiablePresentationRequest: {
+        query: [{type: 'QueryByExample', credentialQuery: [{
+          reason: 'Present a credential',
+          example: {'@context': [VC_V2], type: ['VerifiableCredential']}}]}],
+        domain: location.origin
+      }
+    }}
+  },
+};
+
+async function viewWorkflows() {
+  const result = await api('GET', '/workflows');
+  if(!result.ok) return [refused(result, 'the workflows')];
+  const list = result.data.map(workflow => item(`/workflows/${enc(workflow.id)}`, workflow.id,
+    [el('span', {text: `initial step ${workflow.initialStep}`}),
+      el('span', {text: `${workflow.exchanges} exchange${workflow.exchanges === 1 ? '' : 's'}`})],
+    ...workflow.steps.map(step => pill(step))));
+  const picker = el('div', {class: 'segmented', role: 'radiogroup', 'aria-label': 'Template'});
+  const form = jsonForm({level: 'create', label: 'Create workflow', path: '/workflows',
+    body: Object.values(TEMPLATES)[0], onDone: response => {
+      const target = response.location && pathOf(response.location);
+      if(target) go(target);
+    }});
+  Object.keys(TEMPLATES).forEach((name, index) => {
+    const input = el('input', {type: 'radio', name: 'template', value: name});
+    if(index === 0) input.checked = true;
+    input.addEventListener('change', () => {
+      form[0].value = JSON.stringify(TEMPLATES[name], null, 2);
+    });
+    picker.append(el('label', {}, input, el('span', {text: name})));
+  });
+  return [
+    panel('Workflows', VCALM + '#workflows-and-exchanges',
+      listOrEmpty(list, 'No workflows yet.')),
+    panel('New workflow', VCALM + '#create-workflow', picker, ...form),
+  ];
+}
+
+async function viewWorkflow(workflowId) {
+  const base = `/workflows/${enc(workflowId)}`;
+  const [workflow, exchanges] = await Promise.all([api('GET', base),
+    api('GET', `${base}/exchanges`)]);
+  if(!workflow.ok) return [refused(workflow, 'this workflow')];
+  const config = workflow.data.config || workflow.data;
+  const list = (exchanges.ok ? exchanges.data : []).map(exchange => item(
+    pathOf(exchange.url), exchange.id,
+    [el('span', {text: `step ${exchange.step || '–'}`}),
+      el('span', {text: `expires ${when(exchange.expires)}`})],
+    pill(exchange.state, exchange.state === 'complete' ? 'ok'
+      : exchange.state === 'invalid' ? 'err' : 'accent')));
+  return [
+    jsonPanel('workflow', 'Workflow', VCALM + '#get-workflow', workflow.data,
+      rows([['id', workflowId], ['initial step', config.initialStep || '–'],
+        ['steps', Object.keys(config.steps || {})],
+        ...(config.credentialTemplates ? [['credential templates',
+          config.credentialTemplates.map(t => t.id)]] : [])])),
+    panel('Exchanges', VCALM + '#get-exchange-state',
+      listOrEmpty(list, 'No exchanges yet.')),
+    panel('New exchange', VCALM + '#create-exchange', ...jsonForm({level: 'create',
+      label: 'Create exchange', path: `${base}/exchanges`, rows: 'short',
+      body: {variables: config.credentialTemplates ? {name: 'Ada'} : {}},
+      onDone: response => {
+        const target = response.location && pathOf(response.location);
+        if(target) go(target);
+      }})),
+  ];
+}
+
+async function interactionButton(exchangeUrl, into) {
+  const result = await api('POST', '/interactions', {exchange: exchangeUrl});
+  into.replaceChildren(outcome(result, {title: result.ok ? 'Interaction URL' : undefined}));
+}
+
+async function viewExchange(workflowId, exchangeId) {
+  const base = `/workflows/${enc(workflowId)}/exchanges/${enc(exchangeId)}`;
+  const [state, vpr, protocols] = await Promise.all([api('GET', base),
+    api('GET', `${base}/vpr`), api('GET', `${base}/protocols`)]);
+  if(!state.ok) return [refused(state, 'this exchange')];
+  const exchange = state.data;
+  const url = new URL(base, location.origin).href;
+  const made = el('div', {class: 'items'});
+  const make = el('button', {type: 'button', class: 'btn quiet', text: 'Make interaction URL'});
+  make.disabled = !can('create');
+  make.addEventListener('click', () => interactionButton(url, made));
+  const refresh = el('button', {type: 'button', class: 'btn quiet', text: 'Refresh'});
+  refresh.addEventListener('click', render);
+  const tone = exchange.state === 'complete' ? 'ok' : exchange.state === 'invalid' ? 'err' : 'warn';
+  return [
+    el('div', {class: `status ${tone}`},
+      el('div', {class: 'status-top'}, el('span', {class: 'badge', text: exchange.state}),
+        el('span', {class: 'label', text: `Exchange, step ${exchange.step || '–'}`}),
+        el('span', {class: 'meta', text: `expires ${when(exchange.expires)}`})),
+      el('div', {class: 'request'}, el('span', {class: 'verb', text: 'URL'}),
+        copyable(url, {max: 100})),
+      exchange.lastError && problemBox(exchange.lastError, 400),
+      el('div', {class: 'actions'}, nav(`/workflows/${enc(workflowId)}`, '← workflow'),
+        el('span', {class: 'grow'}), refresh, make, !can('create') && locked('create')),
+      made),
+    jsonPanel('exchange', 'State', VCALM + '#get-exchange-state', exchange,
+      rows(Object.entries(exchange).filter(([key]) =>
+        !['variables', 'lastError'].includes(key)))),
+    jsonPanel('vpr', 'Current request', VCALM + '#participate-in-an-exchange',
+      vpr.data, vpr.ok ? el('div', {class: 'json-view'}, jsonView(vpr.data)) : outcome(vpr)),
+    jsonPanel('protocols', 'Protocols', VCALM + '#interaction-protocols-response',
+      protocols.data, protocols.ok ? rows(Object.entries(protocols.data.protocols || {}))
+        : outcome(protocols)),
+  ];
+}
+
+async function viewInteractions() {
+  const result = await api('GET', '/interactions');
+  if(!result.ok) return [refused(result, 'the interaction URLs')];
+  const list = result.data.map(record => el('div', {class: 'item'},
+    el('div', {class: 'item-head'}, pill(when(record.created)),
+      copyable(record.interactionUrl, {max: 80})),
+    el('div', {class: 'item-meta'},
+      nav(pathOf(record.exchange) || record.exchange, `exchange ${record.exchangeId}`),
+      nav(`/interactions/${enc(record.id)}/protocols`, 'protocols'),
+      el('a', {href: record.interactionUrl, target: '_blank', rel: 'noopener',
+        text: 'directions page'}))));
+  return [
+    panel('Interaction URLs', VCALM + '#interactions',
+      listOrEmpty(list, 'No interaction URLs yet. Make one from an exchange.')),
+    panel('New interaction URL', VCALM + '#interactions', ...jsonForm({level: 'create',
+      label: 'Create', path: '/interactions', rows: 'short',
+      body: {exchange: `${location.origin}/workflows/WORKFLOW/exchanges/EXCHANGE`},
+      onDone: () => setTimeout(render, 600)})),
+  ];
+}
+
+async function viewInteractionProtocols(interactionId) {
+  const result = await api('GET', `/interactions/${enc(interactionId)}/protocols`);
+  if(!result.ok) return [refused(result, 'this interaction')];
+  return [jsonPanel('interaction', 'Interaction protocols',
+    VCALM + '#interaction-protocols-response', result.data,
+    rows(Object.entries(result.data.protocols || {})))];
+}
+
+function sampleCredential(issuer) {
+  return {
+    credential: {
+      '@context': [VC_V2, 'https://www.w3.org/ns/credentials/examples/v2'],
+      type: ['VerifiableCredential', 'ExampleAchievementCredential'],
+      id: `urn:uuid:${crypto.randomUUID()}`,
+      issuer: issuer || 'did:key:… (the issuer instance DID, see Identifiers)',
+      credentialSubject: {id: session.did || 'did:example:subject', name: 'Ada'},
+    },
+    options: {},
+  };
+}
+let lastCredential = null;
+
+async function viewCredentials(focus) {
+  const [result, identifiers] = await Promise.all([api('GET', '/credentials'),
+    api('GET', '/identifiers')]);
+  const issuer = identifiers.ok ? (identifiers.data.find(entry =>
+    entry.role === 'issuer' && entry.dashboard) || {}).id : null;
+  const blocks = [];
+  if(!result.ok) blocks.push(refused(result, 'the credentials'));
+  else {
+    blocks.push(panel('Stored credentials', VCALM + '#get-a-specific-credential',
+      listOrEmpty(result.data.map(record => item(`/credentials/${enc(record.id)}`, record.id,
+        [el('span', {text: when(record.validFrom) || 'no validFrom'}),
+          record.credentialStatus && el('span', {text: 'with status'})],
+        ...(record.type || []).filter(t => t !== 'VerifiableCredential').map(t => pill(t)))),
+      'No stored credentials. Issued credentials with an id are kept.')));
+  }
+  const issue = panel('Issue', VCALM + '#issue-credential', ...jsonForm({level: 'create',
+    label: 'Issue', path: '/credentials/issue', body: sampleCredential(issuer),
+    onDone: response => {
+      lastCredential = response.data.verifiableCredential || response.data;
+      if(verifyArea) verifyArea.value = JSON.stringify({verifiableCredential: lastCredential,
+        options: {}}, null, 2);
+    }}));
+  const verify = jsonForm({level: 'read', label: 'Verify', path: '/credentials/verify',
+    body: lastCredential ? {verifiableCredential: lastCredential, options: {}}
+      : {verifiableCredential: {}, options: {}}});
+  const verifyArea = verify[0];
+  const status = panel('Update status', VCALM + '#update-status', el('p', {class: 'note',
+    text: 'Sets or clears the status of a credential issued with a status entry.'}),
+    ...jsonForm({level: 'manage', label: 'Update status', path: '/credentials/status',
+      rows: 'short', body: {credentialId: lastCredential && lastCredential.id || 'urn:uuid:…',
+        credentialStatus: {type: 'BitstringStatusListEntry', statusPurpose: 'revocation'},
+        status: true}}));
+  const order = {issue: [issue], verify: [panel('Verify', VCALM + '#verify-credential', ...verify)],
+    status: [status]};
+  const first = order[focus] || [];
+  blocks.push(...first, ...Object.entries(order).filter(([key]) => key !== focus)
+    .flatMap(([, value]) => value));
+  return blocks;
+}
+
+async function viewCredential(credentialId) {
+  if(['issue', 'verify', 'status'].includes(credentialId)) return viewCredentials(credentialId);
+  const path = `/credentials/${enc(credentialId)}`;
+  const result = await api('GET', path);
+  if(!result.ok) return [refused(result, 'this credential')];
+  const credential = result.data.verifiableCredential || result.data;
+  lastCredential = credential;
+  const remove = el('button', {type: 'button', class: 'btn danger', text: 'Delete'});
+  remove.disabled = !can('manage');
+  const removed = el('div', {class: 'items'});
+  remove.addEventListener('click', async () => {
+    const response = await api('DELETE', path);
+    if(response.ok) go('/credentials');
+    else removed.replaceChildren(outcome(response));
+  });
+  return [
+    jsonPanel('credential', 'Credential', VCALM + '#get-a-specific-credential', credential),
+    panel('Actions', null, el('div', {class: 'actions'},
+      nav('/credentials/verify', 'Verify it'), el('span', {class: 'grow'}), remove,
+      !can('manage') && locked('manage')), removed),
+  ];
+}
+
+async function viewPresentations() {
+  const result = await api('GET', '/presentations');
+  const blocks = [];
+  if(!result.ok) blocks.push(refused(result, 'the presentations'));
+  else {
+    blocks.push(panel('Stored presentations', VCALM + '#get-presentations',
+      listOrEmpty(result.data.map(vp => item(null, vp.id || '(no id)',
+        el('span', {text: vp.holder ? `holder ${truncateMiddle(String(vp.holder.id || vp.holder), 48)}` : ''}),
+        ...(vp.type || []).map(t => pill(t)))), 'No stored presentations.')));
+  }
+  blocks.push(
+    panel('Create presentation', VCALM + '#create-presentation', ...jsonForm({level: 'create',
+      label: 'Create', path: '/presentations', body: {
+        presentation: {'@context': [VC_V2], type: ['VerifiablePresentation'],
+          id: `urn:uuid:${crypto.randomUUID()}`,
+          verifiableCredential: lastCredential ? [lastCredential] : []},
+        options: {challenge: crypto.randomUUID(), domain: location.origin}}})),
+    panel('Verify presentation', VCALM + '#verify-presentation', ...jsonForm({level: 'read',
+      label: 'Verify', path: '/presentations/verify', body: {verifiablePresentation: {},
+        options: {challenge: '', domain: location.origin}}})));
+  return blocks;
+}
+
+async function viewStatusLists() {
+  const result = await api('GET', '/status-lists');
+  if(!result.ok) return [refused(result, 'the status lists')];
+  const list = result.data.map(record => item(pathOf(record.url), record.id,
+    [el('span', {text: `${record.allocated} allocated`}),
+      el('span', {text: `${record.set} set`}), el('span', {text: `version ${record.version}`})],
+    pill(record.statusPurpose, 'accent')));
+  return [
+    panel('Status lists', VCALM + '#status-lists', listOrEmpty(list, 'No status lists yet.')),
+    panel('New status list', VCALM + '#create-status-list', ...jsonForm({level: 'create',
+      label: 'Create', path: '/status-lists', rows: 'short',
+      body: {statusPurpose: 'revocation'}, onDone: () => setTimeout(render, 600)})),
+  ];
+}
+
+async function viewStatusList(listId) {
+  const result = await api('GET', `/status-lists/${enc(listId)}`);
+  if(!result.ok) return [refused(result, 'this status list')];
+  const subject = result.data.credentialSubject || {};
+  return [jsonPanel('status-list', 'Status list credential',
+    'https://www.w3.org/TR/vc-bitstring-status-list/#bitstringstatuslistcredential', result.data,
+    rows([['id', result.data.id], ['statusPurpose', subject.statusPurpose],
+      ['validFrom', result.data.validFrom || '–'], ['issuer', result.data.issuer]]))];
+}
+
+async function viewIdentifiers() {
+  const result = await api('GET', '/identifiers');
+  const input = el('input', {class: 'field', type: 'text', spellcheck: 'false',
+    placeholder: 'did:method:identifier', 'aria-label': 'DID to resolve'});
+  const button = el('button', {type: 'button', class: 'btn', text: 'Resolve'});
+  const goResolve = () => input.value.trim() && go(`/identifiers/${enc(input.value.trim())}`);
+  button.addEventListener('click', goResolve);
+  input.addEventListener('keydown', event => { if(event.key === 'Enter') goResolve(); });
+  const blocks = [panel('Resolve a DID', 'https://www.w3.org/TR/did-resolution/',
+    el('div', {class: 'actions'}, input, button))];
+  if(!result.ok) blocks.push(refused(result, 'the implementation\'s DIDs'));
+  else {
+    blocks.push(panel('Implementation DIDs', null, listOrEmpty(result.data.map(entry =>
+      item(`/identifiers/${enc(entry.id)}`, entry.id,
+        [el('span', {text: `${entry.role} ${entry.instance}`}),
+          ...(entry.cryptosuites || []).map(suite => el('span', {text: suite}))],
+        pill(entry.role, 'accent'))), 'No instances.')));
+  }
+  return blocks;
+}
+
+async function viewIdentifier(did) {
+  const result = await api('GET', `/identifiers/${enc(did)}`);
+  const doc = result.data && result.data.didDocument;
+  return [
+    el('div', {class: 'actions'}, nav('/identifiers', '← identifiers')),
+    result.ok ? jsonPanel('did', 'DID resolution result', 'https://www.w3.org/TR/did-resolution/',
+      result.data, rows([['id', did],
+        ['verification methods', (doc && doc.verificationMethod || []).map(vm => vm.id)],
+        ['assertionMethod', (doc && doc.assertionMethod || []).map(refId)]]))
+      : panel('DID resolution', null, outcome(result)),
+  ];
+}
+function refId(ref) {
+  return typeof ref === 'string' ? ref : ref && ref.id;
+}
+
+// ---- Router
+const VIEWS_BY_PATH = [
+  [/^\/$/, viewImplementation, '/'],
+  [/^\/workflows$/, viewWorkflows, '/workflows'],
+  [/^\/workflows\/([^/]+)$/, viewWorkflow, '/workflows'],
+  [/^\/workflows\/([^/]+)\/exchanges\/([^/]+)(?:\/(?:vpr|protocols))?$/, viewExchange, '/workflows'],
+  [/^\/workflows\/([^/]+)\/exchanges$/, viewWorkflow, '/workflows'],
+  [/^\/interactions$/, viewInteractions, '/interactions'],
+  [/^\/interactions\/([^/]+)\/protocols$/, viewInteractionProtocols, '/interactions'],
+  [/^\/credentials$/, viewCredentials, '/credentials'],
+  [/^\/credentials\/(.+)$/, viewCredential, '/credentials'],
+  [/^\/presentations(?:\/verify)?$/, viewPresentations, '/presentations'],
+  [/^\/status-lists$/, viewStatusLists, '/status-lists'],
+  [/^\/status-lists\/([^/]+)$/, viewStatusList, '/status-lists'],
+  [/^\/identifiers$/, viewIdentifiers, '/identifiers'],
+  [/^\/identifiers\/(.+)$/, viewIdentifier, '/identifiers'],
+];
+
+let rendering = 0;
+async function render() {
+  const ticket = ++rendering;
+  const path = location.pathname;
+  const found = VIEWS_BY_PATH.map(([pattern, view, tab]) => [path.match(pattern), view, tab])
+    .find(([match]) => match);
+  for(const tab of $('tabs').querySelectorAll('a')) {
+    if(found && tab.getAttribute('href') === found[2]) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  out.classList.add('busy');
+  let blocks;
+  try {
+    blocks = found ? await found[1](...found[0].slice(1).map(decodeURIComponent))
+      : [panel('Not found', null, el('p', {class: 'note', text: `Nothing at ${path}.`}),
+        nav('/', 'Back to the implementation'))];
+  } catch(error) {
+    blocks = [panel('Error', null, problemBox({title: 'The page could not load',
+      detail: String(error)}, 0))];
+  }
+  if(ticket !== rendering) return;
+  out.classList.remove('busy');
+  out.replaceChildren(...blocks);
+  out.classList.remove('fresh');
+  void out.offsetWidth;
+  out.classList.add('fresh');
+}
+
+(async () => {
+  const result = await api('GET', '/session');
+  if(result.ok) session = result.data;
+  renderSession();
+  render();
+})();
+</script>
+</body>
+</html>

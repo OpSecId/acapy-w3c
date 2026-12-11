@@ -67,8 +67,27 @@ def instance_of(request: web.Request, status_id: str | None = None):
 
 
 def lists_url(request: web.Request, instance) -> str:
-    """The URL status lists of an instance are published under."""
-    return f"{http.config(request).public_url}/statuses/{instance.id}/status-lists"
+    """The URL new status lists of an instance are published under.
+
+    On the dashboard server its status instance publishes at
+    ``/status-lists``; otherwise at ``/statuses/{statusId}/status-lists``.
+    """
+    config = http.config(request)
+    if request.app.get(http.DASHBOARD_KEY) and instance.id == dashboard_status(config):
+        return f"{config.dashboard_url}/status-lists"
+    return f"{config.server_url}/statuses/{instance.id}/status-lists"
+
+
+def dashboard_status(config) -> str | None:
+    """The status instance behind the dashboard's /status-lists, if any."""
+    if config.dashboard_url is None:
+        return None
+    return str((config.dashboard or {}).get("status") or "default")
+
+
+def list_url(request: web.Request, instance, record: dict) -> str:
+    """The URL of a list: the one it was made with, kept in its record."""
+    return record.get("url") or f"{lists_url(request, instance)}/{record['id']}"
 
 
 def record_key(instance, list_id: str) -> str:
@@ -90,6 +109,7 @@ async def create_list(
         "allocated": [],
         "version": 0,
         "validFrom": now(),
+        "url": f"{lists_url(request, instance)}/{list_id}",
     }
     if not await http.store(request).insert(
         LISTS, record_key(instance, list_id), record, {"statusId": instance.id}
@@ -120,7 +140,7 @@ async def list_credential(request: web.Request, instance, record: dict) -> dict:
             title="Internal Server Error",
         )
     did, _ = await signer_for(store, signing.id)
-    url = f"{lists_url(request, instance)}/{record['id']}"
+    url = list_url(request, instance, record)
     unsigned = {
         "@context": [V2_CONTEXT],
         # 2.2 id: "MAY express an id property that matches the value
@@ -179,8 +199,10 @@ async def allocate(
     while index in taken:
         index = secrets.randbelow(algorithms.MIN_ENTRIES)
     record["allocated"].append(index)
-    await store.put(LISTS, record_key(instance, record["id"]), record)
-    url = f"{lists_url(request, instance)}/{record['id']}"
+    await store.put(
+        LISTS, record_key(instance, record["id"]), record, {"statusId": instance.id}
+    )
+    url = list_url(request, instance, record)
     entry = {
         # 2.1 id: "It MUST NOT be the URL for the status list."
         "id": f"{url}#{index}",
@@ -197,14 +219,24 @@ async def allocate(
     return entry
 
 
-async def local_list(request: web.Request, url: str):
-    """The status list credential at a URL this server publishes, or None."""
-    prefix = f"{http.config(request).public_url}/statuses/"
+def local_list_ids(config, url: str) -> tuple[str, str] | None:
+    """The status instance and list ids of a list URL this plugin publishes."""
+    dashboard = config.dashboard_url
+    if dashboard and url.startswith(f"{dashboard}/status-lists/"):
+        return dashboard_status(config), url[len(f"{dashboard}/status-lists/") :]
+    prefix = f"{config.server_url}/statuses/"
     if not url.startswith(prefix):
         return None
     status_id, _, rest = url[len(prefix) :].partition("/status-lists/")
-    if not rest:
+    return (status_id, rest) if rest else None
+
+
+async def local_list(request: web.Request, url: str):
+    """The status list credential at a URL this plugin publishes, or None."""
+    ids = local_list_ids(http.config(request), url)
+    if ids is None:
         return None
+    status_id, rest = ids
     instance = status_instances(http.config(request).statuses).get(status_id)
     if instance is None:
         return None
@@ -356,5 +388,5 @@ async def update_status(request: web.Request) -> web.Response:
         if record["statuses"].get(index, 0) != value:
             record["statuses"][index] = value
             record["version"] += 1
-            await store.put(LISTS, name, record)
+            await store.put(LISTS, name, record, {"statusId": record["statusId"]})
     return web.Response(status=200)

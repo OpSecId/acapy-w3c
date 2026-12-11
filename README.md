@@ -250,6 +250,61 @@ invite responses, interaction URLs, status list credentials and callbacks.
 Without `oauth2.required` every endpoint is open, which suits a deployment
 behind an authorizing proxy. ZCAPs are not supported.
 
+### Dashboard
+
+With `dashboard.port` set, a second server serves a dashboard for managing
+the implementation as the W3C test suites see it. It shares the plugin's
+profile and records. It serves:
+
+- the VCALM API at short paths (`/credentials/issue`, `/credentials/verify`,
+  `/credentials/status`, `/credentials/{id}`, `/presentations`,
+  `/presentations/verify`, `/status-lists`, `/status-lists/{id}`,
+  `/workflows/...`, `/interactions/...`, `/identifiers/{did}`), backed by
+  the instances named in `dashboard.issuer`, `verifier`, `holder` and
+  `status` (defaults: `status`, `default`, `default`, `default`);
+- every instance at its own path, as on the public server, plus
+  `/oauth2/token`;
+- lists of workflows, exchanges, interaction URLs, credentials, status lists
+  and the instances' DIDs;
+- `GET /implementation`: the endpoints and, for the VC Data Model 2.0, Data
+  Integrity EdDSA, Bitstring Status List and VCALM suites, the
+  implementation entry and a `localConfig.cjs` to run the suite against
+  this dashboard. The VC Data Model 2.0 suite sends no credentials with its
+  requests, so its entry points at the public server instead;
+- a page for browsers (`Accept: text/html`) at every path except interaction
+  URLs, which keep their VCALM directions page.
+
+URLs the dashboard hands out (workflows, exchanges, interaction URLs, status
+lists) use its own base URL.
+
+Access: taking part in an exchange, its request, interaction URLs, status
+list credentials and DID resolution are open. For the rest, sign in with a
+`did:key` (Ed25519), which gives `read`. To add `create` (issue, create
+workflows, exchanges, interaction URLs, presentations and status lists) or
+`manage` (update status, delete), ask for a challenge and paste the DID's
+signature of it. Only scopes that `dashboard.grants` lists for the DID can
+be added. An OAuth 2.0 Bearer token from `/oauth2/token` also works, as the
+test suites send it: a `read:` scope gives read, a `write:` scope gives
+create and manage.
+
+| Setting | Environment variable | Description |
+|---|---|---|
+| `dashboard.port` | `ACAPY_W3C_DASHBOARD_PORT` | Port of the dashboard; unset, there is no dashboard |
+| `dashboard.base_url` | `ACAPY_W3C_DASHBOARD_BASE_URL` | Public URL of the dashboard |
+| `dashboard.title` | `ACAPY_W3C_DASHBOARD_TITLE` | Name shown on the page |
+| `dashboard.tagline` | `ACAPY_W3C_DASHBOARD_TAGLINE` | Line under the name |
+| `dashboard.grants` | `ACAPY_W3C_DASHBOARD_GRANTS` (JSON) | `{"did:key:...": ["create", "manage"]}` |
+| `dashboard.tls_cert` | `ACAPY_W3C_DASHBOARD_TLS_CERT` | The dashboard's own PEM certificate chain; with `dashboard.tls_key`, it serves HTTPS whatever the public server does. Unset, the dashboard uses `tls_cert` and `tls_key` |
+| `dashboard.tls_key` | `ACAPY_W3C_DASHBOARD_TLS_KEY` | PEM private key of `dashboard.tls_cert` |
+
+To make a key and sign a challenge (the key file is readable by you only;
+the key is never printed):
+
+```sh
+python -m acapy_w3c.dashboard.sign new KEYFILE   # prints the did:key
+python -m acapy_w3c.dashboard.sign KEYFILE < challenge.txt   # prints the signature
+```
+
 ### JSON-LD
 
 JSON-LD processing uses [pyld](https://github.com/digitalbazaar/pyld),

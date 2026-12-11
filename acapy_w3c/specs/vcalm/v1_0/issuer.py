@@ -101,7 +101,7 @@ async def issue(
         await store.put(
             CREDENTIALS,
             reference,
-            {"verifiableCredential": secured, "issuer": instance.id},
+            {"id": reference, "verifiableCredential": secured, "issuer": instance.id},
             {"issuer": instance.id},
         )
     return secured
