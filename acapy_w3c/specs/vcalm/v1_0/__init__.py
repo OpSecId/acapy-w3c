@@ -24,4 +24,6 @@ SPEC = {
 async def setup(context: InjectionContext):
     """Set up VCALM v1.0: add its routes to the public server."""
     routes.register(public_app(context))
-    LOGGER.info("VCALM v1.0 loaded: issuer, verifier")
+    LOGGER.info(
+        "VCALM v1.0 loaded: issuer, verifier, holder, status, workflow, coordinator"
+    )

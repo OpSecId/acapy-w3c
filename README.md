@@ -37,7 +37,7 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 | [Data Integrity BBS Cryptosuites](https://www.w3.org/TR/vc-di-bbs/) | v1.0 | Candidate Recommendation Draft, 2026-09-10 | `vc_di_bbs` | none |
 | [Quantum-Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant/) | v1.0 | First Public Working Draft, 2026-06-16 | `vc_di_quantum_resistant` | none |
 | [VC Forgery Defense](https://www.w3.org/TR/vc-forgery-defense/) | v1.0 | Working Draft, 2026-08-25 | `vc_forgery_defense` | none |
-| [VCALM](https://www.w3.org/TR/vcalm/) | v1.0 | Working Draft, 2026-12-07 | `vcalm` | 24 endpoints defined, not served yet |
+| [VCALM](https://www.w3.org/TR/vcalm/) | v1.0 | Working Draft, 2026-12-07 | `vcalm` | issuer, verifier, holder, status and workflow services, interaction URLs (see [VCALM endpoints](#vcalm-endpoints)) |
 
 Packages are under `acapy_w3c.specs`. Each records the version and draft it
 follows in its `SPEC` metadata.
@@ -160,7 +160,13 @@ acapy_w3c/
                             falcon.py, sqisign.py (3.3-3.6),
                             selective_disclosure.py (3.7)
     vc_forgery_defense/v1_0/        models.py, algorithms.py (5.1-5.3)
-    vcalm/v1_0/             routes.py (3.2-3.7, appendix E)
+    vcalm/v1_0/             routes.py, http.py (2.4), oauth2.py (2.4),
+                            issuer.py (3.2), verifier.py (3.3),
+                            presentation_request.py (3.4),
+                            holder.py (3.5), workflows.py,
+                            workflow_config.py, templates.py,
+                            encryption.py (3.6), coordinator.py (3.7),
+                            status.py (appendix E)
   tests/                    plugin-level tests
 docker/                     Dockerfile and default ACA-Py config
 ```
@@ -208,10 +214,41 @@ defines, in `vc_di_ecdsa/v1_0/selective_disclosure.py`.
 
 ### VCALM endpoints
 
-`vcalm/v1_0/routes.py` defines a handler for each endpoint in the
-specification, but no server serves them yet. Unlike DID Resolution, most
-VCALM endpoints need authorization. Where they run and how they are
-authorized will be designed before they are served.
+The VCALM services run on the public server, one path per instance
+(VCALM 2.3 Instances):
+
+| Service | Endpoints |
+|---|---|
+| Issuer (3.2) | `POST /issuers/{id}/credentials/issue`, `GET` and `DELETE /issuers/{id}/credentials/{credentialId}` |
+| Verifier (3.3) | `POST /verifiers/{id}/credentials/verify`, `POST /verifiers/{id}/presentations/verify`, `POST /verifiers/{id}/challenges` |
+| Holder (3.5) | `POST /holders/{id}/presentations`, `GET /holders/{id}/presentations`, `GET` and `DELETE /holders/{id}/presentations/{presentationId}`, `POST /holders/{id}/credentials/derive` (refused: no selective disclosure suite) |
+| Workflow (3.6) | `POST /workflows`, `GET /workflows/{id}`, `POST /workflows/{id}/exchanges`, `GET` and `POST /workflows/{id}/exchanges/{exchangeId}`, `GET .../protocols`, `GET .../request`, `POST .../invite-request/response` |
+| Coordinator (3.6.8, 3.7) | `POST /interactions` (makes an interaction URL for an exchange), `GET /interactions/{id}?iuv=1`, `POST /callbacks/{id}` |
+| Status (appendix E) | `POST /statuses/{id}/status-lists`, `GET /statuses/{id}/status-lists/{listId}`, `POST /statuses/{id}/credentials/status` |
+
+Instances come from the plugin configuration (`issuers`, `statuses`,
+`holders`; see `common/config.py`). Each issuer and holder instance signs
+with its own Ed25519 key, kept in Askar, as a `did:key` DID.
+
+Workflow steps support `createChallenge`, `verifiablePresentationRequest`
+(DIDAuthentication and QueryByExample queries), `presentationSchema`,
+`verifyPresentationResponseSchema`, `issueRequests` with JSONata credential
+templates, `verifiablePresentation`, `redirectUrl`, `callback`, `nextStep`
+and `stepTemplate` (JSONata). The step field `acceptedEncryption:
+{"required": <boolean>}` is this plugin's own: VCALM defines no step field
+for it. It makes the request carry a P-256 key of the exchange, and the
+exchange decrypts the holder's JWE response. OID4VCI and OID4VP (`openId`)
+are not supported and are refused.
+
+Authorization (VCALM 2.4) is OAuth 2.0 with the client credentials grant:
+`POST /oauth2/token`, with metadata at
+`/.well-known/oauth-authorization-server`. With `oauth2.required` set,
+endpoints a coordinator or administrator calls need a Bearer token whose
+scope (`read:/path`, `write:/path`) allows the request. Endpoints anyone may
+call stay open: taking part in an exchange, its protocols and request,
+invite responses, interaction URLs, status list credentials and callbacks.
+Without `oauth2.required` every endpoint is open, which suits a deployment
+behind an authorizing proxy. ZCAPs are not supported.
 
 ### JSON-LD
 
