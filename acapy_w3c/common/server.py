@@ -21,6 +21,10 @@ from .config import Config
 
 LOGGER = logging.getLogger(__name__)
 
+# The ACA-Py root profile, set on the app at startup, so handlers can open
+# storage sessions (for example the fetch cache in Askar)
+PROFILE_KEY = web.AppKey("profile", Profile)
+
 
 @dataclass
 class PublicServer:
@@ -46,6 +50,7 @@ def public_app(context: InjectionContext) -> web.Application:
         else:
 
             async def on_startup(profile: Profile, event: Event):
+                server.app[PROFILE_KEY] = profile
                 server.runner = await start(
                     Config.from_settings(profile.settings), server.app
                 )

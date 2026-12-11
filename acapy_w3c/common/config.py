@@ -11,6 +11,14 @@ variables as a fallback:
 - ``tls_cert`` or ``ACAPY_W3C_TLS_CERT``: path to a PEM certificate chain.
 - ``tls_key`` or ``ACAPY_W3C_TLS_KEY``: path to the PEM private key of that
   certificate.
+- ``cache_max_ttl`` or ``ACAPY_W3C_CACHE_MAX_TTL``: longest time, in seconds,
+  a fetched file (such as a did:webvh log) stays cached. Default 3600.
+- ``cache_negative_ttl`` or ``ACAPY_W3C_CACHE_NEGATIVE_TTL``: how long, in
+  seconds, a failed fetch stays cached. Default 60.
+- ``cache_max_entries`` or ``ACAPY_W3C_CACHE_MAX_ENTRIES``: most cached files
+  kept. Default 1000.
+- ``max_fetch_bytes`` or ``ACAPY_W3C_MAX_FETCH_BYTES``: largest file fetched.
+  Default 5 MiB.
 
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
@@ -30,6 +38,10 @@ TLS_CERT_ENV = "ACAPY_W3C_TLS_CERT"
 TLS_KEY_ENV = "ACAPY_W3C_TLS_KEY"
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8080
+DEFAULT_CACHE_MAX_TTL = 3600
+DEFAULT_CACHE_NEGATIVE_TTL = 60
+DEFAULT_CACHE_MAX_ENTRIES = 1000
+DEFAULT_MAX_FETCH_BYTES = 5 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -40,6 +52,10 @@ class Config:
     port: int
     tls_cert: str | None = None
     tls_key: str | None = None
+    cache_max_ttl: int = DEFAULT_CACHE_MAX_TTL
+    cache_negative_ttl: int = DEFAULT_CACHE_NEGATIVE_TTL
+    cache_max_entries: int = DEFAULT_CACHE_MAX_ENTRIES
+    max_fetch_bytes: int = DEFAULT_MAX_FETCH_BYTES
 
     @property
     def tls(self) -> bool:
@@ -66,4 +82,28 @@ class Config:
             port=int(value("port", PORT_ENV, DEFAULT_PORT)),
             tls_cert=tls_cert or None,
             tls_key=tls_key or None,
+            cache_max_ttl=int(
+                value("cache_max_ttl", "ACAPY_W3C_CACHE_MAX_TTL", DEFAULT_CACHE_MAX_TTL)
+            ),
+            cache_negative_ttl=int(
+                value(
+                    "cache_negative_ttl",
+                    "ACAPY_W3C_CACHE_NEGATIVE_TTL",
+                    DEFAULT_CACHE_NEGATIVE_TTL,
+                )
+            ),
+            cache_max_entries=int(
+                value(
+                    "cache_max_entries",
+                    "ACAPY_W3C_CACHE_MAX_ENTRIES",
+                    DEFAULT_CACHE_MAX_ENTRIES,
+                )
+            ),
+            max_fetch_bytes=int(
+                value(
+                    "max_fetch_bytes",
+                    "ACAPY_W3C_MAX_FETCH_BYTES",
+                    DEFAULT_MAX_FETCH_BYTES,
+                )
+            ),
         )
