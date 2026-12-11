@@ -15,6 +15,8 @@ from ...vc_data_integrity.v1_0.algorithms import (
     CRYPTOSUITES,
     add_proof,
     add_proof_set_chain,
+    inject_context,
+    proof_options,
 )
 from ...vc_data_model.v2_0.validation import credential_problems
 from . import http
@@ -118,20 +120,23 @@ async def secure(store, instance, credential: dict) -> dict:
     _, signer = await signer_for(store, instance.id)
     secured = copy.deepcopy(credential)
     created = created_now()
+    # VC Data Integrity 2.4.2 Context Injection, before any proof is made,
+    # so every proof covers the same @context
     for name in instance.cryptosuites:
-        proof_options = {
-            "type": "DataIntegrityProof",
-            "cryptosuite": name,
-            "created": created,
-            "verificationMethod": signer.verification_method,
-            "proofPurpose": "assertionMethod",
-        }
+        secured = inject_context(secured, CRYPTOSUITES[name])
+    for name in instance.cryptosuites:
+        options = proof_options(
+            CRYPTOSUITES[name],
+            created=created,
+            verificationMethod=signer.verification_method,
+            proofPurpose="assertionMethod",
+        )
         if "proof" in secured:
             secured = await add_proof_set_chain(
-                secured, CRYPTOSUITES[name], proof_options, signer
+                secured, CRYPTOSUITES[name], options, signer
             )
         else:
-            secured = await add_proof(secured, CRYPTOSUITES[name], proof_options, signer)
+            secured = await add_proof(secured, CRYPTOSUITES[name], options, signer)
     return secured
 
 

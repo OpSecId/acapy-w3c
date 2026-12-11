@@ -8,6 +8,9 @@ import copy
 import json
 import re
 
+from pyld.jsonld import JsonLdError
+
+from ....common import jsonld
 from ....common.problems import (
     INVALID_CHALLENGE_ERROR,
     INVALID_DOMAIN_ERROR,
@@ -27,6 +30,9 @@ from .models import (
 
 # Cryptosuite name -> factory, registered by cryptosuite specs
 CRYPTOSUITES: dict[str, Cryptosuite] = {}
+# Proof type -> suite, for suites whose proofs are not DataIntegrityProof
+# (such as Ed25519Signature2020) and so carry no cryptosuite name
+PROOF_TYPES: dict[str, Cryptosuite] = {}
 
 # [XMLSCHEMA11-2] dateTime: the timezone is optional. 2.1 Proofs requires a
 # dateTimeStamp (with timezone) but lets processors read values without one
@@ -40,20 +46,87 @@ DATETIME_STAMP = re.compile(DATETIME.pattern[: -len(")?")] + ")")
 
 
 def register(cryptosuite: Cryptosuite) -> None:
-    """Register a cryptosuite under its name."""
+    """Register a cryptosuite under its name.
+
+    A suite with a ``proof_type`` other than DataIntegrityProof is also
+    registered under that proof type.
+    """
     CRYPTOSUITES[cryptosuite.name] = cryptosuite
+    proof_type = proof_type_of(cryptosuite)
+    if proof_type != DATA_INTEGRITY_PROOF:
+        PROOF_TYPES[proof_type] = cryptosuite
+
+
+def proof_type_of(cryptosuite: Cryptosuite) -> str:
+    """The proof type a suite creates: DataIntegrityProof unless it says otherwise."""
+    return getattr(cryptosuite, "proof_type", DATA_INTEGRITY_PROOF)
 
 
 def instantiate_cryptosuite(options: dict) -> Cryptosuite | None:
     """The cryptosuite instance for proof options, or None.
 
     Cryptosuite specs define this per suite (for example VC DI EdDSA 3.1
-    Instantiate Cryptosuite): an options.type other than DataIntegrityProof
-    gives an empty cryptosuite.
+    Instantiate Cryptosuite): for a DataIntegrityProof, the suite named by
+    options.cryptosuite. A suite with its own proof type (such as
+    Ed25519Signature2020, VC DI EdDSA Appendix A) is found by options.type.
     """
-    if not isinstance(options, dict) or options.get("type") != DATA_INTEGRITY_PROOF:
+    if not isinstance(options, dict):
         return None
-    return CRYPTOSUITES.get(options.get("cryptosuite"))
+    if options.get("type") == DATA_INTEGRITY_PROOF:
+        cryptosuite = CRYPTOSUITES.get(options.get("cryptosuite"))
+        if cryptosuite is None or proof_type_of(cryptosuite) != DATA_INTEGRITY_PROOF:
+            return None
+        return cryptosuite
+    proof_type = options.get("type")
+    return PROOF_TYPES.get(proof_type) if isinstance(proof_type, str) else None
+
+
+def proof_options(cryptosuite: Cryptosuite, **values) -> dict:
+    """Proof options for a suite.
+
+    Its proof type, its cryptosuite name for a DataIntegrityProof, then the
+    given values (created, verificationMethod and so on).
+    """
+    proof_type = proof_type_of(cryptosuite)
+    options = {"type": proof_type}
+    if proof_type == DATA_INTEGRITY_PROOF:
+        options["cryptosuite"] = cryptosuite.name
+    return {**options, **values}
+
+
+def inject_context(document: dict, cryptosuite: Cryptosuite) -> dict:
+    """The document with the suite's context appended, if it needs it.
+
+    Spec: VC Data Integrity 1.0, 2.4.2 Context Injection
+    https://www.w3.org/TR/vc-data-integrity/#context-injection
+
+    "if the Data Integrity terms used in the document are not mapped by
+    existing values in the `@context` property, implementations SHOULD
+    inject or append an `@context` property" with a context that declares
+    them. Only suites that name a ``context`` and the IRI of their proof
+    type (``proof_type_iri``) are injected: DataIntegrityProof is defined by
+    the VCDM 2.0 context. The check expands the proof type with the
+    document's contexts, so a context already mapping it is enough.
+    """
+    context = getattr(cryptosuite, "context", None)
+    iri = getattr(cryptosuite, "proof_type_iri", None)
+    if not context or not iri or "@context" not in document:
+        return document
+    current = document["@context"]
+    contexts = current if isinstance(current, list) else [current]
+    if context in contexts or maps_type(contexts, proof_type_of(cryptosuite), iri):
+        return document
+    return {**document, "@context": [*contexts, context]}
+
+
+def maps_type(contexts: list, term: str, iri: str) -> bool:
+    """Whether the contexts map a type term to the IRI."""
+    try:
+        expanded = jsonld.expand({"@context": contexts, "@type": term}, safe=False)
+    except (JsonLdError, KeyError, TypeError, ValueError):
+        # A context that cannot be read maps nothing
+        return False
+    return bool(expanded) and iri in expanded[0].get("@type", [])
 
 
 def is_datetime(value) -> bool:

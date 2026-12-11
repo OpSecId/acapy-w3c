@@ -38,7 +38,9 @@ async def issue(client, instance="rdfc", **extra):
     )
 
 
-@pytest.mark.parametrize("instance, proofs", [("rdfc", 1), ("jcs", 1), ("multi", 2)])
+@pytest.mark.parametrize(
+    "instance, proofs", [("rdfc", 1), ("jcs", 1), ("multi", 2), ("ed25519-2020", 1)]
+)
 async def test_issue_and_verify(client, instance, proofs):
     response = await issue(client, instance)
     assert response.status == 201

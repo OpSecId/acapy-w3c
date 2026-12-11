@@ -27,6 +27,8 @@ DEFAULT_ISSUERS = (
     {"id": "rdfc", "cryptosuites": ["eddsa-rdfc-2022"]},
     {"id": "jcs", "cryptosuites": ["eddsa-jcs-2022"]},
     {"id": "multi", "cryptosuites": ["eddsa-rdfc-2022", "eddsa-jcs-2022"]},
+    # VC DI EdDSA Appendix A, the earlier Ed25519Signature2020 suite
+    {"id": "ed25519-2020", "cryptosuites": ["Ed25519Signature2020"]},
     {
         "id": "status",
         "cryptosuites": ["eddsa-rdfc-2022"],
