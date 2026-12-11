@@ -50,10 +50,21 @@ Fetcher = Callable[[str, int], Awaitable[str]]
 
 
 async def fetch_text(url: str, max_bytes: int) -> str:
-    """GET a URL and return its body as UTF-8 text, at most max_bytes long."""
+    """GET a URL and return its body as UTF-8 text, at most max_bytes long.
+
+    Redirects are not followed: a DID's files are read from the URL its DID
+    names, so a redirect (which could leave HTTPS or the DID's host) is a
+    failed fetch.
+    """
     try:
         async with aiohttp.ClientSession(timeout=FETCH_TIMEOUT) as session:
-            async with session.get(url) as response:
+            async with session.get(url, allow_redirects=False) as response:
+                if 300 <= response.status < 400:
+                    raise FetchError(
+                        f"HTTP {response.status} fetching {url}: redirect to "
+                        f"{response.headers.get('Location', '(none)')} not followed",
+                        response.status,
+                    )
                 if not response.ok:
                     raise FetchError(
                         f"HTTP {response.status} fetching {url}", response.status
