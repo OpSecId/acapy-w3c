@@ -5,7 +5,9 @@ implements W3C specifications: DID Resolution and the Verifiable
 Credentials family.
 
 > **Status:** DID Resolution is implemented for did:key and did:webvh (`GET
-> /1.0/identifiers/{did}`). Every other specification is still a stub.
+> /1.0/identifiers/{did}`), with a small resolver page at `GET /` on the same
+> server. `GET /{did}` with `Accept: application/did-resolution` is a shortcut
+> for the same endpoint. Every other specification is still a stub.
 
 ## Description
 
@@ -43,7 +45,7 @@ Supported DID methods for DID Resolution:
 
 | Method | Spec |
 |---|---|
-| `did:key` | [did:key method](https://w3c-ccg.github.io/did-key-spec/) |
+| `did:key` | [did:key method](https://w3c-ccg.github.io/did-key-spec/). Key types: Ed25519 (with derived X25519 key agreement), X25519, Ed448, P-256, P-384, P-521, secp256k1, ML-DSA-44, ML-DSA-65, ML-DSA-87, SLH-DSA-SHA2-128s and BLS12-381 G2. Post-quantum keys use the form from [did-key-spec PR #78](https://github.com/w3c-ccg/did-key-spec/pull/78) (still open): base64url multibase (`u`) and the `#vm` fragment; a `z` form PQ DID is rejected as invalidDid. |
 | `did:webvh` | [did:webvh method](https://identity.foundation/didwebvh/) v1.0, through [didwebvh-py](https://github.com/decentralized-identity/didwebvh-py). Logs of earlier method versions (such as `did:webvh:0.5`) are answered with `INVALID_DID`. |
 
 did:webvh resolution fetches the DID's log (`did.jsonl`) and, when the DID
@@ -83,6 +85,9 @@ are the fallback.
 | `cache_negative_ttl` | `ACAPY_W3C_CACHE_NEGATIVE_TTL` | How long a failed fetch stays cached, in seconds (default `60`) |
 | `cache_max_entries` | `ACAPY_W3C_CACHE_MAX_ENTRIES` | Most cached files kept (default `1000`) |
 | `max_fetch_bytes` | `ACAPY_W3C_MAX_FETCH_BYTES` | Largest file fetched, in bytes (default 5 MiB) |
+| `ui_title` | `ACAPY_W3C_UI_TITLE` | Name shown on the resolver page (default `DID Resolver`) |
+| `ui_tagline` | `ACAPY_W3C_UI_TAGLINE` | Line under the name on the resolver page |
+| `ui_accent` | `ACAPY_W3C_UI_ACCENT` | Brand color of the resolver page, as `#rrggbb`; every tint is derived from it |
 
 Without `tls_cert` and `tls_key` the server serves plain HTTP. The DID
 Resolution HTTPS binding requires TLS (9.1), so terminate TLS in front of

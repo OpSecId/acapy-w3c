@@ -19,13 +19,20 @@ variables as a fallback:
   kept. Default 1000.
 - ``max_fetch_bytes`` or ``ACAPY_W3C_MAX_FETCH_BYTES``: largest file fetched.
   Default 5 MiB.
+- ``ui_title`` or ``ACAPY_W3C_UI_TITLE``: name shown on the resolver page.
+  Default ``DID Resolver``.
+- ``ui_tagline`` or ``ACAPY_W3C_UI_TAGLINE``: line under the name.
+- ``ui_accent`` or ``ACAPY_W3C_UI_ACCENT``: brand color of the resolver page,
+  as ``#rrggbb``. Other values are ignored with a warning.
 
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
 Resolution HTTPS binding requires TLS (DID Resolution 9.1).
 """
 
+import logging
 import os
+import re
 from dataclasses import dataclass
 
 from acapy_agent.config.base import BaseSettings
@@ -42,6 +49,11 @@ DEFAULT_CACHE_MAX_TTL = 3600
 DEFAULT_CACHE_NEGATIVE_TTL = 60
 DEFAULT_CACHE_MAX_ENTRIES = 1000
 DEFAULT_MAX_FETCH_BYTES = 5 * 1024 * 1024
+DEFAULT_UI_TITLE = "DID Resolver"
+DEFAULT_UI_TAGLINE = "Resolve a DID and inspect the result"
+ACCENT_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -56,6 +68,9 @@ class Config:
     cache_negative_ttl: int = DEFAULT_CACHE_NEGATIVE_TTL
     cache_max_entries: int = DEFAULT_CACHE_MAX_ENTRIES
     max_fetch_bytes: int = DEFAULT_MAX_FETCH_BYTES
+    ui_title: str = DEFAULT_UI_TITLE
+    ui_tagline: str = DEFAULT_UI_TAGLINE
+    ui_accent: str | None = None
 
     @property
     def tls(self) -> bool:
@@ -106,4 +121,23 @@ class Config:
                     DEFAULT_MAX_FETCH_BYTES,
                 )
             ),
+            ui_title=str(value("ui_title", "ACAPY_W3C_UI_TITLE", DEFAULT_UI_TITLE)),
+            ui_tagline=str(
+                value("ui_tagline", "ACAPY_W3C_UI_TAGLINE", DEFAULT_UI_TAGLINE)
+            ),
+            ui_accent=accent(value("ui_accent", "ACAPY_W3C_UI_ACCENT")),
         )
+
+
+def accent(color) -> str | None:
+    """The color if it is ``#rrggbb``; otherwise None, with a warning."""
+    if not color:
+        return None
+    if ACCENT_PATTERN.fullmatch(str(color)):
+        return str(color).lower()
+    LOGGER.warning(
+        "%s: ui_accent %r is not a #rrggbb color; using the default",
+        PLUGIN_CONFIG_SECTION,
+        color,
+    )
+    return None
