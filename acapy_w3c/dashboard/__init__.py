@@ -29,10 +29,13 @@ LOGGER = logging.getLogger(__name__)
 
 
 def dashboard_config(config: Config) -> Config:
-    """The configuration the dashboard runs with: its own port and base URL."""
+    """The configuration the dashboard runs with: its own port, URL and TLS."""
+    tls_cert, tls_key = config.dashboard_tls
     return dataclasses.replace(
         config,
         port=int(config.dashboard["port"]),
+        tls_cert=tls_cert,
+        tls_key=tls_key,
         base_url=config.dashboard_url,
         plugin_url=config.public_url,
     )

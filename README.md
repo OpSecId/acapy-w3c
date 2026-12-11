@@ -294,6 +294,8 @@ create and manage.
 | `dashboard.title` | `ACAPY_W3C_DASHBOARD_TITLE` | Name shown on the page |
 | `dashboard.tagline` | `ACAPY_W3C_DASHBOARD_TAGLINE` | Line under the name |
 | `dashboard.grants` | `ACAPY_W3C_DASHBOARD_GRANTS` (JSON) | `{"did:key:...": ["create", "manage"]}` |
+| `dashboard.tls_cert` | `ACAPY_W3C_DASHBOARD_TLS_CERT` | The dashboard's own PEM certificate chain; with `dashboard.tls_key`, it serves HTTPS whatever the public server does. Unset, the dashboard uses `tls_cert` and `tls_key` |
+| `dashboard.tls_key` | `ACAPY_W3C_DASHBOARD_TLS_KEY` | PEM private key of `dashboard.tls_cert` |
 
 To make a key and sign a challenge (the key file is readable by you only;
 the key is never printed):

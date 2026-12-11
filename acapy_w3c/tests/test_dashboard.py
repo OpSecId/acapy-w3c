@@ -12,8 +12,8 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from aries_askar import Key, KeyAlg
 
-from acapy_w3c.common.config import Config
-from acapy_w3c.dashboard import auth, build_app, sign
+from acapy_w3c.common.config import Config, dashboard_settings
+from acapy_w3c.dashboard import auth, build_app, dashboard_config, sign
 
 PLUGIN = "http://plugin.test"
 DASHBOARD = "http://dashboard.test"
@@ -537,3 +537,44 @@ def test_signature_verifies(tmp_path, capsys, monkeypatch):
     assert signature.startswith("z")
     assert auth.verify(did, "Add permissions\ndid: x\nnonce: y\n", signature)
     assert not auth.verify(did, "something else\n", signature)
+
+
+# The dashboard's own TLS
+
+
+def test_dashboard_tls_of_its_own():
+    config = Config(
+        host="127.0.0.1",
+        port=8090,
+        dashboard={"port": 8091, "tls_cert": "d.pem", "tls_key": "d.key"},
+    )
+    assert config.dashboard_url == "https://localhost:8091"
+    assert config.public_url == "http://localhost:8090"
+    served = dashboard_config(config)
+    assert (served.tls_cert, served.tls_key, served.port) == ("d.pem", "d.key", 8091)
+    assert served.public_url == "https://localhost:8091"
+    assert served.server_url == "http://localhost:8090"
+
+
+def test_dashboard_tls_falls_back_to_the_server():
+    config = Config(
+        host="127.0.0.1",
+        port=8090,
+        tls_cert="s.pem",
+        tls_key="s.key",
+        dashboard={"port": 8091},
+    )
+    assert config.dashboard_url == "https://localhost:8091"
+    assert dashboard_config(config).tls_cert == "s.pem"
+    plain = Config(host="127.0.0.1", port=8090, dashboard={"port": 8091})
+    assert plain.dashboard_url == "http://localhost:8091"
+    assert not dashboard_config(plain).tls
+
+
+def test_dashboard_tls_needs_both(monkeypatch):
+    with pytest.raises(ValueError):
+        dashboard_settings({"port": 8091, "tls_cert": "d.pem"})
+    monkeypatch.setenv("ACAPY_W3C_DASHBOARD_TLS_CERT", "e.pem")
+    monkeypatch.setenv("ACAPY_W3C_DASHBOARD_TLS_KEY", "e.key")
+    settings = dashboard_settings({"port": "8091"})
+    assert (settings["tls_cert"], settings["tls_key"]) == ("e.pem", "e.key")

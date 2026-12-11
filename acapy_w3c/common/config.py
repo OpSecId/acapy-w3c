@@ -57,7 +57,13 @@ Dashboard (a second server, for managing a test suite implementation; see
 - ``dashboard.port`` or ``ACAPY_W3C_DASHBOARD_PORT``: port of the dashboard
   server. Without it the dashboard does not run.
 - ``dashboard.base_url`` or ``ACAPY_W3C_DASHBOARD_BASE_URL``: its public URL.
-  Default ``http://localhost:<dashboard port>``.
+  Default ``http(s)://localhost:<dashboard port>``.
+- ``dashboard.tls_cert`` / ``ACAPY_W3C_DASHBOARD_TLS_CERT`` and
+  ``dashboard.tls_key`` / ``ACAPY_W3C_DASHBOARD_TLS_KEY``: the dashboard's
+  own certificate and key (both or neither). Without them the dashboard uses
+  ``tls_cert`` and ``tls_key``, so it serves HTTPS when the public server
+  does. With them the dashboard can serve HTTPS while the public server
+  serves plain HTTP.
 - ``dashboard.title`` / ``ACAPY_W3C_DASHBOARD_TITLE`` and
   ``dashboard.tagline`` / ``ACAPY_W3C_DASHBOARD_TAGLINE``: page branding;
   ``ui_accent`` is shared with the resolver page.
@@ -148,8 +154,16 @@ class Config:
             return None
         if dashboard.get("base_url"):
             return str(dashboard["base_url"]).rstrip("/")
-        scheme = "https" if self.tls else "http"
+        scheme = "https" if all(self.dashboard_tls) else "http"
         return f"{scheme}://localhost:{dashboard['port']}"
+
+    @property
+    def dashboard_tls(self) -> tuple[str | None, str | None]:
+        """The dashboard's certificate and key: its own, else the server's."""
+        dashboard = self.dashboard or {}
+        if dashboard.get("tls_cert"):
+            return dashboard["tls_cert"], dashboard["tls_key"]
+        return self.tls_cert, self.tls_key
 
     @property
     def tls(self) -> bool:
@@ -224,6 +238,8 @@ DASHBOARD_ENV = {
     "title": "ACAPY_W3C_DASHBOARD_TITLE",
     "tagline": "ACAPY_W3C_DASHBOARD_TAGLINE",
     "grants": "ACAPY_W3C_DASHBOARD_GRANTS",
+    "tls_cert": "ACAPY_W3C_DASHBOARD_TLS_CERT",
+    "tls_key": "ACAPY_W3C_DASHBOARD_TLS_KEY",
 }
 
 
@@ -237,6 +253,11 @@ def dashboard_settings(section: dict) -> dict | None:
         settings["grants"] = json.loads(settings["grants"])
     if settings.get("port") is not None:
         settings["port"] = int(settings["port"])
+    if bool(settings.get("tls_cert")) != bool(settings.get("tls_key")):
+        raise ValueError(
+            f"{PLUGIN_CONFIG_SECTION}.dashboard: set both tls_cert and tls_key, "
+            "or neither"
+        )
     return settings or None
 
 
