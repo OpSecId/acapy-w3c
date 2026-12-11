@@ -20,4 +20,7 @@ SPEC = {
 
 async def setup(context: InjectionContext):
     """Set up VC JOSE COSE v1.0."""
-    LOGGER.info("VC JOSE COSE v1.0 loaded; not implemented yet.")
+    LOGGER.info(
+        "VC JOSE COSE v1.0 loaded: JOSE, SD-JWT and COSE securing as a library "
+        "and the acapy_w3c.specs.vc_jose_cose.cli command; no admin routes."
+    )

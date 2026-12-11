@@ -193,7 +193,7 @@ async def build(request: web.Request) -> dict:
     name = str((config.dashboard or {}).get("implementation") or "acapy-w3c")
     dids = {}
     for instance in issuer_instances(config.issuers).values():
-        dids[instance.id], _ = await signer_for(store, instance.id)
+        dids[instance.id], _ = await signer_for(store, instance)
     suites = entries(base, dids, config)
     oauth2 = oauth2_entry(base, config)
     if oauth2:
