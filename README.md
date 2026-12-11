@@ -31,9 +31,9 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 | [Recognized Entities](https://www.w3.org/TR/vc-recognized-entities/) | v1.0 | Working Draft, 2026-12-09 | `vc_recognized_entities` | none |
 | [VC Rendering Methods](https://www.w3.org/TR/vc-render-method/) | v1.0 | Working Draft, 2026-12-01 | `vc_render_method` | none |
 | [VC Barcodes](https://www.w3.org/TR/vc-barcodes/) | v1.0 | Working Draft, 2026-11-30 | `vc_barcodes` | none |
-| [Securing VCs using JOSE and COSE](https://www.w3.org/TR/vc-jose-cose/) | v1.0 | Recommendation, 2026-10-13 | `vc_jose_cose` | none |
+| [Securing VCs using JOSE and COSE](https://www.w3.org/TR/vc-jose-cose/) | v1.0 | Recommendation, 2026-10-13 | `vc_jose_cose` | none: library and command line (see [VC JOSE COSE](#vc-jose-cose)) |
 | [Data Integrity EdDSA Cryptosuites](https://www.w3.org/TR/vc-di-eddsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_eddsa` | none |
-| [Data Integrity ECDSA Cryptosuites](https://www.w3.org/TR/vc-di-ecdsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_ecdsa` | none |
+| [Data Integrity ECDSA Cryptosuites](https://www.w3.org/TR/vc-di-ecdsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_ecdsa` | none (`ecdsa-rdfc-2019`, `ecdsa-jcs-2019` and `ecdsa-sd-2023`, used by the VCALM issuer and verifier) |
 | [Data Integrity BBS Cryptosuites](https://www.w3.org/TR/vc-di-bbs/) | v1.0 | Candidate Recommendation Draft, 2026-09-10 | `vc_di_bbs` | none |
 | [Quantum-Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant/) | v1.0 | First Public Working Draft, 2026-06-16 | `vc_di_quantum_resistant` | none |
 | [VC Forgery Defense](https://www.w3.org/TR/vc-forgery-defense/) | v1.0 | Working Draft, 2026-08-25 | `vc_forgery_defense` | none |
@@ -146,9 +146,11 @@ acapy_w3c/
     vc_render_method/v1_0/  models.py, algorithms.py (3.1-3.2)
     vc_barcodes/v1_0/       models.py, algorithms.py (3.1-3.2),
                             ecdsa_xi_2023.py (3.2.3)
+    vc_jose_cose/cli.py     command line for the W3C test suite
     vc_jose_cose/v1_0/      jose.py, sd_jwt.py, cose.py (3, 5.1-5.3),
-                            key_discovery.py (4), validation.py (5.4),
-                            media_types.py (6.1)
+                            envelope.py (3.1.2, 3.2.2, 3.3.2),
+                            key_discovery.py (4), keys.py (4.2),
+                            validation.py (5.4), media_types.py (6.1)
     vc_di_eddsa/v1_0/       common.py (3.1), eddsa_rdfc_2022.py (3.2),
                             eddsa_jcs_2022.py (3.3),
                             ed25519_signature_2020.py (Appendix A)
@@ -226,6 +228,51 @@ families, so it has one module per family (`mldsa.py`, `slhdsa.py`,
 `bbs-2023` uses the selective disclosure functions that VC DI ECDSA
 defines, in `vc_di_ecdsa/v1_0/selective_disclosure.py`.
 
+### VC JOSE COSE
+
+`vc_jose_cose` secures and verifies credentials and presentations with JOSE
+(`vc+jwt`, `vp+jwt`), SD-JWT (`vc+sd-jwt`, `vp+sd-jwt`) and COSE_Sign1
+(`vc+cose`, `vp+cose`). It has no admin routes yet; use it as a library or
+from the command line.
+
+- **Keys.** Verification methods of type `JsonWebKey` (4.2): ES256 (P-256),
+  ES384 (P-384), ES512 (P-521) and EdDSA (Ed25519). `alg` must match the
+  key. `kid` is the verification method id, and on verification may also be
+  the JWK `kid` or the JWK thumbprint. A key whose id is a DID URL needs a
+  `kid` (4.1.1). `iss`, when present, must match the issuer (4.1.2).
+- **Checks.** `typ` and `cty` (COSE: 16 and 3), when present, must be the
+  media types section 3 names. `alg: none` and `crit` are refused. The
+  `vc` and `vp` claims are refused (3.1.3). Registered JWT claims (`iss`,
+  `iat`, `exp` and the rest) are removed from the verified document, and
+  are not enforced. The document must be a valid VCDM 2.0 credential or
+  presentation.
+- **Presentations.** Every credential must be an
+  `EnvelopedVerifiableCredential` whose `id` is a `data:` URL of a secured
+  credential (COSE: base64). Each is decoded and checked. Its signature is
+  verified when its `kid` names a known key; otherwise a warning says the
+  issuer key is not known.
+- **SD-JWT.** Disclosure paths such as `credentialSubject.address.street`
+  or `verifiableCredential[0]` (or JSON Pointers). `_sd_alg` is `sha-256`.
+  `@context`, `type`, `credentialStatus`, `credentialSchema` and
+  `relatedResource` are never made disclosable. Key Binding JWTs are not
+  supported.
+
+The command line follows the interface of the
+[W3C test suite](https://github.com/w3c/vc-jose-cose-test-suite):
+
+```sh
+uv run python -m acapy_w3c.specs.vc_jose_cose.cli issue \
+  --input credential.json --key vm.json --feature credential_sdjwt \
+  --sd '["credentialSubject.address"]' --output out.json
+uv run python -m acapy_w3c.specs.vc_jose_cose.cli verify \
+  --input token.txt --key vm.json --feature credential_sdjwt --output out.json
+```
+
+`--feature` is `credential_` or `presentation_` followed by `jose`,
+`sdjwt` or `cose`. The output is `{"result": "success" | "failure",
+"data": ...}`: the token (COSE as base64) or the verified document.
+`docker/vc-jose-cose.Dockerfile` builds an image that runs this command.
+
 ### VCALM endpoints
 
 The VCALM services run on the public server, one path per instance
@@ -242,7 +289,17 @@ The VCALM services run on the public server, one path per instance
 
 Instances come from the plugin configuration (`issuers`, `statuses`,
 `holders`; see `common/config.py`). Each issuer and holder instance signs
-with its own Ed25519 key, kept in Askar, as a `did:key` DID.
+with its own key, kept in Askar, as a `did:key` DID. Holder keys are
+Ed25519. An issuer entry's `keyType` (`Ed25519`, `P-256` or `P-384`) sets
+its key; without one, it is the first key type all its cryptosuites accept
+(Ed25519 for EdDSA, P-256 for ECDSA).
+
+The default issuer instances are `rdfc`, `jcs` and `multi` (EdDSA),
+`ecdsa-rdfc-p256`, `ecdsa-rdfc-p384`, `ecdsa-jcs-p256`, `ecdsa-jcs-p384`,
+`ecdsa-sd` (`ecdsa-sd-2023`, P-256) and `status`. An `ecdsa-sd-2023`
+instance issues a base proof and takes the `mandatoryPointers` option;
+other instances refuse it. Verifiers verify `ecdsa-sd-2023` derived proofs
+and refuse base proofs.
 
 Workflow steps support `createChallenge`, `verifiablePresentationRequest`
 (DIDAuthentication and QueryByExample queries), `presentationSchema`,
@@ -377,6 +434,13 @@ Build from the repo root:
 ```sh
 docker build -f docker/Dockerfile -t acapy-w3c .
 docker run --rm -p 3000:3000 -p 3001:3001 -p 8080:8080 acapy-w3c
+```
+
+`docker/vc-jose-cose.Dockerfile` builds the [VC JOSE COSE](#vc-jose-cose)
+command line instead:
+
+```sh
+docker build -f docker/vc-jose-cose.Dockerfile -t acapy-w3c-jose-cose .
 ```
 
 `docker/default.yml` is the ACA-Py config the image starts with. Its admin

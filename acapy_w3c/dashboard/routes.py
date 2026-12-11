@@ -222,7 +222,7 @@ async def list_identifiers(request: web.Request) -> web.Response:
     store = http.store(request)
     found = []
     for instance in issuer_instances(config.issuers).values():
-        did, signer = await signer_for(store, instance.id)
+        did, signer = await signer_for(store, instance)
         found.append(
             {
                 "id": did,

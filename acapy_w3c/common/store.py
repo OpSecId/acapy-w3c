@@ -118,16 +118,29 @@ class Store:
 
     async def ed25519_key(self, name: str) -> Key:
         """The named Ed25519 key, generated on first use."""
+        return await self.key(name, KeyAlg.ED25519)
+
+    async def key(self, name: str, algorithm: KeyAlg) -> Key:
+        """The named key, generated with ``algorithm`` on first use.
+
+        A stored key with another algorithm is an error, not replaced.
+        """
         if not self._askar():
             key = self.memory.keys.get(name)
             if key is None:
-                key = self.memory.keys[name] = Key.generate(KeyAlg.ED25519)
-            return key
+                key = self.memory.keys[name] = Key.generate(algorithm)
+            return _checked(key, name, algorithm)
         async with self.profile.transaction() as txn:
             entry = await txn.handle.fetch_key(CATEGORY_PREFIX + name, for_update=True)
             if entry is not None:
-                return entry.key
-            key = Key.generate(KeyAlg.ED25519)
+                return _checked(entry.key, name, algorithm)
+            key = Key.generate(algorithm)
             await txn.handle.insert_key(CATEGORY_PREFIX + name, key)
             await txn.commit()
             return key
+
+
+def _checked(key: Key, name: str, algorithm: KeyAlg) -> Key:
+    if key.algorithm != algorithm:
+        raise ValueError(f"key {name!r} is {key.algorithm.value}, not {algorithm.value}")
+    return key
