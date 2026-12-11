@@ -18,8 +18,10 @@ any Accept) reuses one fetch. The log is still verified on every resolution.
 
 import asyncio
 import hashlib
+import ipaddress
 import json
 import logging
+import socket
 import time
 from collections.abc import Awaitable, Callable
 
@@ -28,6 +30,9 @@ from acapy_agent.core.profile import Profile
 from acapy_agent.storage.base import BaseStorage
 from acapy_agent.storage.error import StorageNotFoundError
 from acapy_agent.storage.record import StorageRecord
+from aiohttp.abc import AbstractResolver, ResolveResult
+from aiohttp.resolver import DefaultResolver
+from yarl import URL
 
 from .....common.config import Config
 
@@ -49,15 +54,79 @@ class FetchError(Exception):
 Fetcher = Callable[[str, int], Awaitable[str]]
 
 
-async def fetch_text(url: str, max_bytes: int) -> str:
+class BlockedAddress(OSError):
+    """A host resolved to an address that is not public."""
+
+
+def public_address(address: str) -> bool:
+    """Whether an IP address is a public (global unicast) address.
+
+    Loopback, private, link-local, shared (CGNAT), reserved, unspecified and
+    multicast addresses are not public; an IPv4-mapped IPv6 address is judged
+    by its IPv4 address.
+    """
+    ip = ipaddress.ip_address(address.split("%", 1)[0])
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_global and not ip.is_multicast
+
+
+class PublicResolver(AbstractResolver):
+    """Resolve host names, refusing any that has a non-public address.
+
+    The connection is made to the addresses returned here, so the address
+    that was checked is the one connected to (no DNS rebinding in between).
+    """
+
+    def __init__(self, inner: AbstractResolver | None = None):
+        """Wrap aiohttp's default resolver, or the one given."""
+        self._inner = inner or DefaultResolver()
+
+    async def resolve(
+        self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET
+    ) -> list[ResolveResult]:
+        """Resolve host; raise BlockedAddress if any address is not public."""
+        results = await self._inner.resolve(host, port, family)
+        for result in results:
+            if not public_address(result["host"]):
+                raise BlockedAddress(
+                    f"{host} resolves to {result['host']}, which is not a public address"
+                )
+        return results
+
+    async def close(self):
+        """Close the wrapped resolver."""
+        await self._inner.close()
+
+
+async def fetch_text(
+    url: str, max_bytes: int, *, allow_private_hosts: bool = False
+) -> str:
     """GET a URL and return its body as UTF-8 text, at most max_bytes long.
 
     Redirects are not followed: a DID's files are read from the URL its DID
     names, so a redirect (which could leave HTTPS or the DID's host) is a
     failed fetch.
+
+    Unless allow_private_hosts is set, only public addresses are fetched: a
+    DID names its own host, so without this check a DID could make the
+    resolver request internal services (server-side request forgery).
     """
+    connector = None
+    if not allow_private_hosts:
+        host = (URL(url).host or "").strip("[]")
+        try:
+            literal = ipaddress.ip_address(host)
+        except ValueError:
+            literal = None
+        # aiohttp does not call the resolver for an IP address, so check it here
+        if literal is not None and not public_address(str(literal)):
+            raise FetchError(f"{host} is not a public address")
+        connector = aiohttp.TCPConnector(resolver=PublicResolver())
     try:
-        async with aiohttp.ClientSession(timeout=FETCH_TIMEOUT) as session:
+        async with aiohttp.ClientSession(
+            timeout=FETCH_TIMEOUT, connector=connector
+        ) as session:
             async with session.get(url, allow_redirects=False) as response:
                 if 300 <= response.status < 400:
                     raise FetchError(
@@ -73,6 +142,10 @@ async def fetch_text(url: str, max_bytes: int) -> str:
                 if len(body) > max_bytes:
                     raise FetchError(f"{url} is larger than {max_bytes} bytes")
                 return body.decode("utf-8")
+    except aiohttp.ClientConnectorError as error:
+        if isinstance(error.os_error, BlockedAddress):
+            raise FetchError(str(error.os_error)) from error
+        raise FetchError(f"error fetching {url}: {error!r}") from error
     except (aiohttp.ClientError, asyncio.TimeoutError, UnicodeDecodeError) as error:
         raise FetchError(f"error fetching {url}: {error!r}") from error
 
@@ -101,7 +174,7 @@ class FetchCache:
         self,
         profile: Profile | None,
         config: Config | None = None,
-        fetcher: Fetcher = fetch_text,
+        fetcher: Fetcher | None = None,
         clock: Callable[[], float] = _now,
     ):
         """Use the profile's storage and the cache settings in config."""
@@ -170,7 +243,14 @@ class FetchCache:
     async def _fetch_and_store(self, url: str) -> tuple[str | None, FetchError | None]:
         fetched_at = self.clock()
         try:
-            text = await self.fetcher(url, self.config.max_fetch_bytes)
+            if self.fetcher is not None:
+                text = await self.fetcher(url, self.config.max_fetch_bytes)
+            else:
+                text = await fetch_text(
+                    url,
+                    self.config.max_fetch_bytes,
+                    allow_private_hosts=self.config.allow_private_hosts,
+                )
             error = None
             keep = self.config.cache_max_ttl
             value = {"text": text}
