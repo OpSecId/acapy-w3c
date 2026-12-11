@@ -10,7 +10,7 @@ import re
 from acapy_agent.core.profile import Profile
 
 from . import models
-from .methods import MethodError, key, webvh
+from .methods import MethodError, jwk, key, web, webvh
 from .models import DidResolutionMetadata, ResolutionOptions, ResolutionResult
 
 LOGGER = logging.getLogger(__name__)
@@ -29,7 +29,12 @@ DATETIME_PATTERN = re.compile(
 )
 
 # DID method drivers, by method name
-METHODS = {key.METHOD: key, webvh.METHOD: webvh}
+METHODS = {
+    key.METHOD: key,
+    jwk.METHOD: jwk,
+    web.METHOD: web,
+    webvh.METHOD: webvh,
+}
 
 # Media types of the DID document representations this resolver returns,
 # preferred first. application/did is the DID v1.1 media type.
