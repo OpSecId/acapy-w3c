@@ -83,7 +83,9 @@ KEY_TYPES = {
 }
 
 
-async def resolve(did: str, resolution_options: ResolutionOptions) -> ResolutionResult:
+async def resolve(
+    did: str, resolution_options: ResolutionOptions, *, profile=None
+) -> ResolutionResult:
     """Read a did:key DID: expand it to its DID document.
 
     did:key DIDs are not stored in a registry, so they are never not found

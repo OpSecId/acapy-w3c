@@ -7,8 +7,10 @@ https://www.w3.org/TR/did-resolution/#resolving
 import logging
 import re
 
+from acapy_agent.core.profile import Profile
+
 from . import models
-from .methods import MethodError, key
+from .methods import MethodError, key, webvh
 from .models import DidResolutionMetadata, ResolutionOptions, ResolutionResult
 
 LOGGER = logging.getLogger(__name__)
@@ -27,22 +29,30 @@ DATETIME_PATTERN = re.compile(
 )
 
 # DID method drivers, by method name
-METHODS = {key.METHOD: key}
+METHODS = {key.METHOD: key, webvh.METHOD: webvh}
 
 # Media types of the DID document representations this resolver returns,
 # preferred first. application/did is the DID v1.1 media type.
 DID_DOCUMENT_MEDIA_TYPES = ["application/did", "application/did+ld+json"]
 
 
-async def resolve(did: str, resolution_options: ResolutionOptions) -> ResolutionResult:
+async def resolve(
+    did: str,
+    resolution_options: ResolutionOptions,
+    *,
+    profile: Profile | None = None,
+) -> ResolutionResult:
     """Resolve a DID to a DID document, with its metadata.
+
+    The profile gives DID method drivers access to ACA-Py storage (Askar),
+    for example the did:webvh fetch cache.
 
     Implements the DID Resolution Algorithm.
     Spec: 4.4 DID Resolution Algorithm
     https://www.w3.org/TR/did-resolution/#resolving-algorithm
     """
     try:
-        return await resolving_algorithm(did, resolution_options)
+        return await resolving_algorithm(did, resolution_options, profile)
     except Exception:
         # 4.4 (6): unexpected errors return INTERNAL_ERROR
         LOGGER.exception("Unexpected error resolving %s", did)
@@ -52,7 +62,7 @@ async def resolve(did: str, resolution_options: ResolutionOptions) -> Resolution
 
 
 async def resolving_algorithm(
-    did: str, resolution_options: ResolutionOptions
+    did: str, resolution_options: ResolutionOptions, profile: Profile | None = None
 ) -> ResolutionResult:
     """The steps of the DID Resolution Algorithm (4.4)."""
     # 4.4 (1): the input DID conforms to the did rule of the DID Syntax
@@ -95,7 +105,7 @@ async def resolving_algorithm(
     # A driver reports "does not exist" as NOT_FOUND and a deactivated DID in
     # the DID document metadata.
     try:
-        result = await method.resolve(did, resolution_options)
+        result = await method.resolve(did, resolution_options, profile=profile)
     except MethodError as error:
         return ResolutionResult.failure(error.name, error.detail)
 
@@ -133,6 +143,8 @@ def invalid_options(resolution_options: ResolutionOptions) -> str | None:
         )
     if options.accept is not None and not options.accept.strip():
         return "accept is empty"
+    if options.no_cache is not None and options.no_cache not in ("true", "false"):
+        return f'noCache {options.no_cache!r} is not "true" or "false"'
     return None
 
 

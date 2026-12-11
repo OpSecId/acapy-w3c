@@ -8,6 +8,7 @@ import json
 
 from aiohttp import web
 
+from ....common.server import PROFILE_KEY
 from . import models
 from .models import ResolutionOptions, ResolutionResult
 from .resolve import parse_accept, resolve
@@ -56,7 +57,9 @@ async def resolve_did(request: web.Request) -> web.Response:
     except ValueError as error:
         result = ResolutionResult.failure(models.INVALID_OPTIONS, str(error))
     else:
-        result = await resolve(did, resolution_options)
+        result = await resolve(
+            did, resolution_options, profile=request.app.get(PROFILE_KEY)
+        )
 
     if result.error is not None:
         # 9.1 (5): the status code corresponds to the error type

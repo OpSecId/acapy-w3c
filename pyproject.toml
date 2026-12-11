@@ -6,6 +6,7 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.13,<4"
 dependencies = [
+    "did-webvh~=1.0.1",
     "pydantic>=2.11,<3",
 ]
 
