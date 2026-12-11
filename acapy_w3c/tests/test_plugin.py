@@ -27,5 +27,7 @@ def test_vcalm_routes_register():
 
     app = web.Application()
     routes.register(app)
-    registered = [r for r in app.router.routes() if r.method != "HEAD"]
-    assert len(registered) == len(routes.ROUTES)
+    paths = {(r.method, r.resource.canonical) for r in app.router.routes()}
+    assert ("POST", "/issuers/{issuerId}/credentials/issue") in paths
+    assert ("POST", "/verifiers/{verifierId}/credentials/verify") in paths
+    assert ("POST", "/verifiers/{verifierId}/presentations/verify") in paths

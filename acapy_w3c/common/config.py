@@ -27,6 +27,14 @@ variables as a fallback:
 - ``ui_tagline`` or ``ACAPY_W3C_UI_TAGLINE``: line under the name.
 - ``ui_accent`` or ``ACAPY_W3C_UI_ACCENT``: brand color of the resolver page,
   as ``#rrggbb``. Other values are ignored with a warning.
+- ``base_url`` or ``ACAPY_W3C_BASE_URL``: the public URL of this server, for
+  example ``https://vc.example``. URLs the services publish (status list
+  credentials, exchanges, interaction URLs) start with it. Default
+  ``http://localhost:<port>``.
+- ``issuers``: VCALM issuer instances, a list of objects with ``id`` and
+  ``cryptosuites`` (for example ``[{"id": "rdfc", "cryptosuites":
+  ["eddsa-rdfc-2022"]}]``). Default: ``rdfc``, ``jcs`` and ``multi`` (both
+  cryptosuites, two proofs per credential).
 
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
@@ -75,6 +83,16 @@ class Config:
     ui_title: str = DEFAULT_UI_TITLE
     ui_tagline: str = DEFAULT_UI_TAGLINE
     ui_accent: str | None = None
+    base_url: str | None = None
+    issuers: tuple = ()
+
+    @property
+    def public_url(self) -> str:
+        """The public base URL, without a trailing slash."""
+        if self.base_url:
+            return str(self.base_url).rstrip("/")
+        scheme = "https" if self.tls else "http"
+        return f"{scheme}://localhost:{self.port}"
 
     @property
     def tls(self) -> bool:
@@ -133,6 +151,8 @@ class Config:
                 value("ui_tagline", "ACAPY_W3C_UI_TAGLINE", DEFAULT_UI_TAGLINE)
             ),
             ui_accent=accent(value("ui_accent", "ACAPY_W3C_UI_ACCENT")),
+            base_url=(value("base_url", "ACAPY_W3C_BASE_URL") or None),
+            issuers=tuple(section.get("issuers") or ()),
         )
 
 
