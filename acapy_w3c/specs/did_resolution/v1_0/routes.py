@@ -11,6 +11,7 @@ import json
 import re
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 from aiohttp import web
 
@@ -134,8 +135,11 @@ def json_response(body: dict, status: int, content_type: str) -> web.Response:
     )
 
 
-def ui_content_security_policy(html: str) -> str:
-    """A policy allowing only the page's own inline script and style, by hash."""
+def ui_content_security_policy(html: str, data_images: bool = False) -> str:
+    """A policy allowing only the page's own inline script and style, by hash.
+
+    With ``data_images``, ``data:`` images too (the page's inline favicon).
+    """
 
     def hashes(tag: str) -> str:
         blocks = re.findall(rf"<{tag}>(.*?)</{tag}>", html, re.S)
@@ -146,15 +150,35 @@ def ui_content_security_policy(html: str) -> str:
             for block in blocks
         )
 
+    images = "img-src data:; " if data_images else ""
     return (
         f"default-src 'none'; script-src {hashes('script')}; "
-        f"style-src {hashes('style')}; connect-src 'self'; "
+        f"style-src {hashes('style')}; connect-src 'self'; {images}"
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
 
 
 UI_TEMPLATE = UI_FILE.read_text(encoding="utf-8")
 DEFAULT_CONFIG = Config(host="", port=0)
+
+
+# The page's light-mode accent (index.html --accent)
+DEFAULT_ACCENT = "#1d4ed8"
+# The header mark (index.html .mark), for the tab icon. A favicon gets no
+# page CSS, so the color is written in instead of currentColor.
+FAVICON = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">'
+    '<circle cx="16" cy="16" r="14" stroke="{c}" stroke-opacity="0.35" stroke-width="2"/>'
+    '<circle cx="16" cy="16" r="9" stroke="{c}" stroke-opacity="0.6" stroke-width="2"/>'
+    '<circle cx="16" cy="16" r="4" fill="{c}"/>'
+    '<circle cx="26" cy="8" r="2.5" fill="{c}"/>'
+    "</svg>"
+)
+
+
+def favicon(color: str) -> str:
+    """The mark as a data: URL, in the given color."""
+    return "data:image/svg+xml," + quote(FAVICON.format(c=color), safe="")
 
 
 @lru_cache(maxsize=8)
@@ -171,11 +195,12 @@ def render_ui(title: str, tagline: str, accent: str | None) -> tuple[str, dict]:
     page = (
         UI_TEMPLATE.replace("{{title}}", html.escape(title))
         .replace("{{tagline}}", html.escape(tagline))
+        .replace("{{favicon}}", favicon(accent or DEFAULT_ACCENT))
         .replace("/*{{brand}}*/", brand)
     )
     headers = {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": ui_content_security_policy(page),
+        "Content-Security-Policy": ui_content_security_policy(page, data_images=True),
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
     }

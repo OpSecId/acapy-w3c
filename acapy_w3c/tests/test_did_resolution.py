@@ -1,3 +1,5 @@
+from urllib.parse import unquote
+
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
@@ -191,7 +193,7 @@ async def test_http_shortcut_only_for_dids(client):
 
 def csp_hashes_match(page, policy):
     # the policy is computed from the page as served, brand values included
-    assert policy == routes.ui_content_security_policy(page)
+    assert policy == routes.ui_content_security_policy(page, data_images=True)
     # every inline script (the early theme script and the app) has a hash
     scripts = page.count("<script>")
     script_src = policy.split("script-src ")[1].split(";")[0]
@@ -286,3 +288,25 @@ def test_config_needs_both_tls_files(monkeypatch):
     monkeypatch.setenv("ACAPY_W3C_TLS_CERT", "cert.pem")
     with pytest.raises(ValueError):
         Config.from_settings({})
+
+
+async def test_http_resolver_ui_favicon(client):
+    rv = await client.get("/")
+    page = await rv.text()
+    icon = page.split('<link rel="icon" type="image/svg+xml" href="')[1].split('"')[0]
+    assert icon.startswith("data:image/svg+xml,")
+    svg = unquote(icon.split(",", 1)[1])
+    assert svg.startswith("<svg") and routes.DEFAULT_ACCENT in svg
+    # the inline icon is the only image the policy lets in
+    policy = rv.headers["Content-Security-Policy"]
+    assert "img-src data:;" in policy and "default-src 'none'" in policy
+
+
+async def test_http_resolver_ui_favicon_uses_accent():
+    _, page = await ui_page(Config(host="", port=0, ui_accent="#aa3300"))
+    icon = page.split('rel="icon" type="image/svg+xml" href="')[1].split('"')[0]
+    assert "#aa3300" in unquote(icon)
+
+
+def test_other_pages_keep_images_blocked():
+    assert "img-src" not in routes.ui_content_security_policy("<p></p>")
