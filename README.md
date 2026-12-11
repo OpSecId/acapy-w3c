@@ -60,6 +60,13 @@ Concurrent requests for one file share a fetch. The `noCache=true` option is
 refused with `FEATURE_NOT_SUPPORTED`, as DID Resolution allows for resolvers
 that do not let clients bypass their cache.
 
+DID files (did:web and did:webvh) are fetched only from public addresses:
+a host that resolves to a loopback, private, link-local or other non-public
+address is refused, and the connection is made to the address that was
+checked. Redirects are not followed. Both failures are answered with
+`NOT_FOUND`. Set `allow_private_hosts` to fetch from private hosts in a
+test setup.
+
 ## Configuration
 
 Load every specification:
@@ -88,6 +95,7 @@ are the fallback.
 | `cache_negative_ttl` | `ACAPY_W3C_CACHE_NEGATIVE_TTL` | How long a failed fetch stays cached, in seconds (default `60`) |
 | `cache_max_entries` | `ACAPY_W3C_CACHE_MAX_ENTRIES` | Most cached files kept (default `1000`) |
 | `max_fetch_bytes` | `ACAPY_W3C_MAX_FETCH_BYTES` | Largest file fetched, in bytes (default 5 MiB) |
+| `allow_private_hosts` | `ACAPY_W3C_ALLOW_PRIVATE_HOSTS` | Also fetch DID files from loopback, private and other non-public addresses (default `false`; for local testing only) |
 | `ui_title` | `ACAPY_W3C_UI_TITLE` | Name shown on the resolver page (default `DID Resolver`) |
 | `ui_tagline` | `ACAPY_W3C_UI_TAGLINE` | Line under the name on the resolver page |
 | `ui_accent` | `ACAPY_W3C_UI_ACCENT` | Brand color of the resolver page, as `#rrggbb`; every tint is derived from it |

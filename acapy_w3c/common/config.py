@@ -19,6 +19,9 @@ variables as a fallback:
   kept. Default 1000.
 - ``max_fetch_bytes`` or ``ACAPY_W3C_MAX_FETCH_BYTES``: largest file fetched.
   Default 5 MiB.
+- ``allow_private_hosts`` or ``ACAPY_W3C_ALLOW_PRIVATE_HOSTS``: also fetch
+  DID files from loopback, private and other non-public addresses (``true``
+  or ``false``). Default false; for local testing only.
 - ``ui_title`` or ``ACAPY_W3C_UI_TITLE``: name shown on the resolver page.
   Default ``DID Resolver``.
 - ``ui_tagline`` or ``ACAPY_W3C_UI_TAGLINE``: line under the name.
@@ -68,6 +71,7 @@ class Config:
     cache_negative_ttl: int = DEFAULT_CACHE_NEGATIVE_TTL
     cache_max_entries: int = DEFAULT_CACHE_MAX_ENTRIES
     max_fetch_bytes: int = DEFAULT_MAX_FETCH_BYTES
+    allow_private_hosts: bool = False
     ui_title: str = DEFAULT_UI_TITLE
     ui_tagline: str = DEFAULT_UI_TAGLINE
     ui_accent: str | None = None
@@ -121,12 +125,22 @@ class Config:
                     DEFAULT_MAX_FETCH_BYTES,
                 )
             ),
+            allow_private_hosts=flag(
+                value("allow_private_hosts", "ACAPY_W3C_ALLOW_PRIVATE_HOSTS", False)
+            ),
             ui_title=str(value("ui_title", "ACAPY_W3C_UI_TITLE", DEFAULT_UI_TITLE)),
             ui_tagline=str(
                 value("ui_tagline", "ACAPY_W3C_UI_TAGLINE", DEFAULT_UI_TAGLINE)
             ),
             ui_accent=accent(value("ui_accent", "ACAPY_W3C_UI_ACCENT")),
         )
+
+
+def flag(value) -> bool:
+    """A boolean setting: true for True or "true", "1", "yes" (any case)."""
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("true", "1", "yes")
 
 
 def accent(color) -> str | None:

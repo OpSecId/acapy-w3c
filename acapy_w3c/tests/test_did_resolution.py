@@ -231,7 +231,11 @@ async def test_http_resolver_ui_custom_brand():
     )
     assert "<title>DID Observer</title>" in page and "<h1>DID Observer</h1>" in page
     assert "<p>Watch DIDs, following" in page
-    assert ":root { --accent: #ffcc00; }" in page
+    # the brand color, lightened in dark mode
+    assert (
+        ":root { --accent: light-dark(#ffcc00, color-mix(in srgb, #ffcc00 65%, white)); }"
+        in page
+    )
     csp_hashes_match(page, rv.headers["Content-Security-Policy"])
 
 
