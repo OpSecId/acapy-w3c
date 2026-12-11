@@ -192,6 +192,11 @@ async def test_http_shortcut_only_for_dids(client):
 def csp_hashes_match(page, policy):
     # the policy is computed from the page as served, brand values included
     assert policy == routes.ui_content_security_policy(page)
+    # every inline script (the early theme script and the app) has a hash
+    scripts = page.count("<script>")
+    script_src = policy.split("script-src ")[1].split(";")[0]
+    assert scripts == 2
+    assert script_src.count("'sha256-") == scripts
 
 
 async def ui_page(config):

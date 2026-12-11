@@ -4,32 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}}</title>
+<script>
+try {
+  const theme = localStorage.getItem('theme');
+  if(theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+} catch {}
+</script>
 <style>
 /* Theme. Brand color: --accent (set by the server from ui_accent); every
    tint below is mixed from it, so one color rebrands the page. The accent
-   is kept for links, the active toggle, focus rings and the logo. */
+   is kept for links, the active toggle, focus rings and the logo.
+   Colors are light-dark(light, dark) pairs that follow color-scheme: the
+   system setting by default, or the visitor's choice via data-theme. */
 :root {
-  --bg: #ffffff; --surface: #ffffff; --sunken: #f7f8fa; --border: #e4e7ec;
-  --text: #111827; --muted: #5b6474; --faint: #8f97a5;
-  --accent: #2563eb; --on-accent: #ffffff;
-  --ok: #15803d; --warn: #b45309; --err: #b91c1c;
-  --j-key: #1e40af; --j-str: #166534; --j-num: #9a3412; --j-lit: #6d28d9;
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  --bg: light-dark(#ffffff, #141517); --surface: light-dark(#ffffff, #1a1b1e);
+  --sunken: light-dark(#f7f8fa, #202125); --border: light-dark(#e4e7ec, #2c2e33);
+  --text: light-dark(#111827, #e6e7e9); --muted: light-dark(#5b6474, #9a9ea6);
+  --faint: light-dark(#8f97a5, #6c7079);
+  --accent: light-dark(#2563eb, #6b9cf5); --on-accent: light-dark(#ffffff, #0b1220);
+  --ok: light-dark(#15803d, #4cb782); --warn: light-dark(#b45309, #d4a24c);
+  --err: light-dark(#b91c1c, #e5676b);
+  --j-key: light-dark(#1e40af, #93b4f0); --j-str: light-dark(#166534, #9cc6a4);
+  --j-num: light-dark(#9a3412, #d9b27c); --j-lit: light-dark(#6d28d9, #b9a6e8);
+  --shadow: 0 1px 2px light-dark(rgb(16 24 40 / 0.04), transparent);
   --mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius: 8px; --radius-sm: 6px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: light dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141517; --surface: #1a1b1e; --sunken: #202125; --border: #2c2e33;
-    --text: #e6e7e9; --muted: #9a9ea6; --faint: #6c7079;
-    --accent: #6b9cf5; --on-accent: #0b1220;
-    --ok: #4cb782; --warn: #d4a24c; --err: #e5676b;
-    --j-key: #93b4f0; --j-str: #9cc6a4; --j-num: #d9b27c; --j-lit: #b9a6e8;
-    --shadow: none;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 :root {
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 55%, var(--border));
@@ -67,6 +71,10 @@ main { max-width: 840px; margin: 0 auto; padding: 40px 20px 56px; }
 
 /* Header */
 .brand { display: flex; align-items: center; gap: 10px; }
+.brand .theme { margin-left: auto; width: 30px; height: 30px; color: var(--muted);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.brand .theme:hover { color: var(--text); background: var(--sunken); }
+.brand .theme svg { width: 16px; height: 16px; }
 .mark { width: 28px; height: 28px; color: var(--accent); flex-shrink: 0; }
 header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
 header p { margin: 6px 0 20px; color: var(--muted); }
@@ -299,6 +307,7 @@ footer a:hover { color: var(--accent); }
         <circle cx="26" cy="8" r="2" fill="currentColor"/>
       </svg>
       <h1>{{title}}</h1>
+      <button type="button" class="icon-btn theme" id="theme"></button>
     </div>
     <p>{{tagline}}, following
       <a href="https://www.w3.org/TR/did-resolution/" target="_blank" rel="noopener">W3C DID Resolution</a>.</p>
@@ -512,6 +521,10 @@ const link = (href, text) => el('a', {href, target: '_blank', rel: 'noopener', t
 const ICONS = {
   copy: ['M9 9h10v10H9z', 'M5 15V5h10'],
   check: ['M5 12.5l4.5 4.5L19 7.5'],
+  system: ['M4 5h16v11H4z', 'M9 20h6', 'M12 16v4'],
+  light: ['M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M12 2v2', 'M12 20v2', 'M4.9 4.9l1.4 1.4',
+    'M17.7 17.7l1.4 1.4', 'M2 12h2', 'M20 12h2', 'M4.9 19.1l1.4-1.4', 'M17.7 6.3l1.4-1.4'],
+  dark: ['M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'],
 };
 function icon(name) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -528,6 +541,40 @@ function icon(name) {
   }
   return svg;
 }
+
+// ---- Theme switch: System -> Light -> Dark. "System" follows the OS
+// (no data-theme); a choice is saved and applied by the script in <head>.
+const THEMES = ['system', 'light', 'dark'];
+const THEME_NAMES = {system: 'System', light: 'Light', dark: 'Dark'};
+const nextTheme = theme => THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+function currentTheme() {
+  return document.documentElement.dataset.theme || 'system';
+}
+function showTheme() {
+  const button = document.getElementById('theme');
+  const theme = currentTheme();
+  button.replaceChildren(icon(theme));
+  button.setAttribute('aria-label',
+    `Theme: ${THEME_NAMES[theme]}. Switch to ${THEME_NAMES[nextTheme(theme)]}`);
+  button.title = `Theme: ${THEME_NAMES[theme]}`;
+}
+document.getElementById('theme').addEventListener('click', () => {
+  const next = nextTheme(currentTheme());
+  if(next === 'system') {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = next;
+  }
+  try {
+    if(next === 'system') {
+      localStorage.removeItem('theme');
+    } else {
+      localStorage.setItem('theme', next);
+    }
+  } catch {}
+  showTheme();
+});
+showTheme();
 
 // ---- Shared utilities: clipboard, truncation, copyable values
 async function writeClipboard(text) {
