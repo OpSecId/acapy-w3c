@@ -111,7 +111,8 @@ class Store:
             entries = await session.handle.fetch_all(
                 CATEGORY_PREFIX + category, tags or None
             )
-            return [entry.value_json for entry in entries]
+            # Askar 0.5's EntryList iterator has no __iter__: read by index
+            return [entries[index].value_json for index in range(len(entries))]
 
     # Keys
 

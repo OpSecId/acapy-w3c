@@ -51,11 +51,29 @@ variables as a fallback:
   ``client_id``, ``client_secret_sha256`` and ``scopes``) and
   ``token_lifetime`` in seconds. See ``specs/vcalm/v1_0/oauth2.py``.
 
+Dashboard (a second server, for managing a test suite implementation; see
+``acapy_w3c/dashboard``):
+
+- ``dashboard.port`` or ``ACAPY_W3C_DASHBOARD_PORT``: port of the dashboard
+  server. Without it the dashboard does not run.
+- ``dashboard.base_url`` or ``ACAPY_W3C_DASHBOARD_BASE_URL``: its public URL.
+  Default ``http://localhost:<dashboard port>``.
+- ``dashboard.title`` / ``ACAPY_W3C_DASHBOARD_TITLE`` and
+  ``dashboard.tagline`` / ``ACAPY_W3C_DASHBOARD_TAGLINE``: page branding;
+  ``ui_accent`` is shared with the resolver page.
+- ``dashboard.grants`` or ``ACAPY_W3C_DASHBOARD_GRANTS`` (JSON): the
+  permissions each ``did:key`` may add to its session, for example
+  ``{"did:key:z6Mk...": ["create", "manage"]}``.
+- ``dashboard.issuer``, ``verifier``, ``holder``, ``status``: the instances
+  behind the dashboard's routes. Defaults ``status``, ``default``,
+  ``default``, ``default``.
+
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
 Resolution HTTPS binding requires TLS (DID Resolution 9.1).
 """
 
+import json
 import logging
 import os
 import re
@@ -104,6 +122,10 @@ class Config:
     holders: tuple = ()
     workflow_issuer: str = "rdfc"
     oauth2: dict | None = None
+    dashboard: dict | None = None
+    # Set on the dashboard's copy of the configuration: the public server's
+    # own URL (public_url is then the dashboard's URL)
+    plugin_url: str | None = None
 
     @property
     def public_url(self) -> str:
@@ -112,6 +134,22 @@ class Config:
             return str(self.base_url).rstrip("/")
         scheme = "https" if self.tls else "http"
         return f"{scheme}://localhost:{self.port}"
+
+    @property
+    def server_url(self) -> str:
+        """The public server's URL (also from the dashboard's configuration)."""
+        return self.plugin_url or self.public_url
+
+    @property
+    def dashboard_url(self) -> str | None:
+        """The dashboard's public URL, without a trailing slash; None if off."""
+        dashboard = self.dashboard or {}
+        if not dashboard.get("port"):
+            return None
+        if dashboard.get("base_url"):
+            return str(dashboard["base_url"]).rstrip("/")
+        scheme = "https" if self.tls else "http"
+        return f"{scheme}://localhost:{dashboard['port']}"
 
     @property
     def tls(self) -> bool:
@@ -176,7 +214,30 @@ class Config:
             holders=tuple(section.get("holders") or ()),
             workflow_issuer=str(section.get("workflow_issuer") or "rdfc"),
             oauth2=section.get("oauth2") or None,
+            dashboard=dashboard_settings(section.get("dashboard") or {}),
         )
+
+
+DASHBOARD_ENV = {
+    "port": "ACAPY_W3C_DASHBOARD_PORT",
+    "base_url": "ACAPY_W3C_DASHBOARD_BASE_URL",
+    "title": "ACAPY_W3C_DASHBOARD_TITLE",
+    "tagline": "ACAPY_W3C_DASHBOARD_TAGLINE",
+    "grants": "ACAPY_W3C_DASHBOARD_GRANTS",
+}
+
+
+def dashboard_settings(section: dict) -> dict | None:
+    """The dashboard settings: the plugin section, then the environment."""
+    settings = dict(section)
+    for key, env in DASHBOARD_ENV.items():
+        if settings.get(key) is None and os.getenv(env):
+            settings[key] = os.getenv(env)
+    if isinstance(settings.get("grants"), str):
+        settings["grants"] = json.loads(settings["grants"])
+    if settings.get("port") is not None:
+        settings["port"] = int(settings["port"])
+    return settings or None
 
 
 def flag(value) -> bool:

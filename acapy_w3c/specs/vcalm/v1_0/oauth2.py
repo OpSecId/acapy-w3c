@@ -152,8 +152,10 @@ async def token(request: web.Request) -> web.Response:
     if scopes is None:
         return token_error("invalid_scope", "a requested scope is not allowed")
     audience = form.get("audience") or None
-    if audience is not None and not audience.startswith(
-        http.config(request).public_url + "/"
+    config = http.config(request)
+    servers = [config.server_url, config.dashboard_url]
+    if audience is not None and not any(
+        url and audience.startswith(url + "/") for url in servers
     ):
         return token_error("invalid_target", "audience is not a URL of this server")
     lifetime = int(settings(request).get("token_lifetime", DEFAULT_LIFETIME))
@@ -216,9 +218,13 @@ def needs_token(request: web.Request) -> bool:
     )
 
 
-def allows(record: dict, request: web.Request) -> bool:
-    """Whether a token's audience and scopes allow the request."""
-    operation = "read" if request.method in ("GET", "HEAD") else "write"
+def allows(record: dict, request: web.Request, operation: str | None = None) -> bool:
+    """Whether a token's audience and scopes allow the request.
+
+    The operation is read for GET and HEAD and write otherwise, unless given.
+    """
+    if operation is None:
+        operation = "read" if request.method in ("GET", "HEAD") else "write"
     path = request.path
     audience = record.get("audience")
     if audience:
@@ -268,6 +274,9 @@ async def middleware(request: web.Request, handler):
     record = await http.store(request).get(TOKENS, digest(header[7:].strip()))
     if record is None or record["expires"] <= time.time():
         return challenge(401, "invalid_token", "the access token is not valid")
+    audience = record.get("audience")
+    if audience and not audience.startswith(http.config(request).public_url + "/"):
+        return challenge(403, "invalid_token", "the token is for another server")
     if not allows(record, request):
         return challenge(
             403, "insufficient_scope", "the token's scope does not allow this"

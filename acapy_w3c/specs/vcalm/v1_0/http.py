@@ -21,6 +21,8 @@ from ....common.store import MemoryBackend, Store
 
 JSON = "application/json"
 STORE_KEY = web.AppKey("vcalm_store_memory", MemoryBackend)
+# Set on the dashboard server's app: the VCALM handlers run there too
+DASHBOARD_KEY = web.AppKey("vcalm_dashboard", bool)
 
 
 # VCALM 3.8: "https://www.w3.org/TR/vcalm#UNKNOWN_OPTION_PROVIDED: An option

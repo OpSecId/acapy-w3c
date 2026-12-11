@@ -9,6 +9,7 @@ import logging
 
 from acapy_agent.config.injection_context import InjectionContext
 
+from . import dashboard
 from .specs import (
     did_resolution,
     vc_barcodes,
@@ -51,4 +52,6 @@ async def setup(context: InjectionContext):
     LOGGER.info("> acapy_w3c plugin setup...")
     for spec in SPECS:
         await spec.setup(context)
+    # The dashboard starts only when dashboard.port is set
+    await dashboard.setup(context)
     LOGGER.info("< acapy_w3c plugin setup.")

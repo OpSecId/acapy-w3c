@@ -14,6 +14,7 @@ URLs); any other Accept value gives an HTML page with directions.
 
 import html
 import secrets
+import time
 from urllib.parse import unquote, urlsplit
 
 from aiohttp import web
@@ -86,7 +87,12 @@ async def create_interaction(request: web.Request) -> web.Response:
     await store.put(
         INTERACTIONS,
         interaction_id,
-        {"workflowId": workflow_id, "exchangeId": exchange_id},
+        {
+            "id": interaction_id,
+            "workflowId": workflow_id,
+            "exchangeId": exchange_id,
+            "created": int(time.time()),
+        },
     )
     url = interaction_url(request, interaction_id)
     response = json_response({"interactionUrl": url}, 201)
@@ -129,8 +135,13 @@ async def get_interaction(request: web.Request) -> web.Response:
     # application/json, a single JSON object containing a protocols map MUST
     # be returned where each key is a protocol identifier and each value is
     # a URL that can be used to initiate the interaction."
+    return json_response(protocols_of(request, record))
+
+
+def protocols_of(request: web.Request, record: dict) -> dict:
+    """The protocols response of an interaction (its exchange's protocols)."""
     url = workflows.exchange_url(request, record["workflowId"], record["exchangeId"])
-    return json_response({"protocols": workflows.exchange_protocols(url)})
+    return {"protocols": workflows.exchange_protocols(url)}
 
 
 @handler
