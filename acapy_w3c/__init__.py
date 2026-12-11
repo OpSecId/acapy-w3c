@@ -9,13 +9,32 @@ import logging
 
 from acapy_agent.config.injection_context import InjectionContext
 
-from .specs import did_resolution
+from .specs import (
+    did_resolution,
+    vc_barcodes,
+    vc_bitstring_status_list,
+    vc_data_integrity,
+    vc_data_model,
+    vc_recognized_entities,
+    vc_render_method,
+)
 
 LOGGER = logging.getLogger(__name__)
+
+SPECS = [
+    did_resolution,
+    vc_data_model,
+    vc_data_integrity,
+    vc_bitstring_status_list,
+    vc_recognized_entities,
+    vc_render_method,
+    vc_barcodes,
+]
 
 
 async def setup(context: InjectionContext):
     """Set up every spec this plugin implements."""
     LOGGER.info("> acapy_w3c plugin setup...")
-    await did_resolution.setup(context)
+    for spec in SPECS:
+        await spec.setup(context)
     LOGGER.info("< acapy_w3c plugin setup.")

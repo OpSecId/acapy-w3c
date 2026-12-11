@@ -4,16 +4,7 @@ Field names follow the spec. Python attributes use snake_case, with the
 spec's camelCase names as aliases, so serialized JSON matches the spec.
 """
 
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel
-
-
-class SpecModel(BaseModel):
-    """Base for the spec's data structures: camelCase JSON, extra keys kept."""
-
-    model_config = ConfigDict(
-        alias_generator=to_camel, populate_by_name=True, extra="allow"
-    )
+from ....common.models import SpecModel
 
 
 class ResolutionOptions(SpecModel):

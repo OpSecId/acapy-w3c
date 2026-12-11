@@ -1,11 +1,11 @@
 # acapy-w3c
 
 An [ACA-Py](https://github.com/openwallet-foundation/acapy) plugin that
-implements W3C specifications. The first one is
-[DID Resolution](https://www.w3.org/TR/did-resolution/).
+implements W3C specifications: DID Resolution and the Verifiable
+Credentials family.
 
 > **Status:** scaffold only. The package layout, configuration names and
-> stubs are in place; no endpoint is implemented yet.
+> stubs are in place; no algorithm or endpoint is implemented yet.
 
 ## Description
 
@@ -19,9 +19,18 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 
 ### Specifications
 
-| Specification | Version | Package | Endpoint |
-|---|---|---|---|
-| [DID Resolution](https://www.w3.org/TR/did-resolution/) | v1.0 (CRD 2026-11-30) | `acapy_w3c.specs.did_resolution` | `GET /1.0/identifiers/{did}` |
+| Specification | Version | Status | Package | Endpoint |
+|---|---|---|---|---|
+| [DID Resolution](https://www.w3.org/TR/did-resolution/) | v1.0 | Candidate Recommendation Draft, 2026-11-30 | `did_resolution` | `GET /1.0/identifiers/{did}` |
+| [Verifiable Credentials Data Model](https://www.w3.org/TR/vc-data-model-2.0/) | v2.0 | Recommendation, 2025-05-15 | `vc_data_model` | none |
+| [VC Data Integrity](https://www.w3.org/TR/vc-data-integrity/) | 1.0 | Recommendation, 2025-05-15 | `vc_data_integrity` | none |
+| [Bitstring Status List](https://www.w3.org/TR/vc-bitstring-status-list/) | v1.0 | Recommendation, 2025-05-15 | `vc_bitstring_status_list` | none |
+| [Recognized Entities](https://www.w3.org/TR/vc-recognized-entities/) | v1.0 | Working Draft, 2026-12-09 | `vc_recognized_entities` | none |
+| [VC Rendering Methods](https://www.w3.org/TR/vc-render-method/) | v1.0 | Working Draft, 2026-12-01 | `vc_render_method` | none |
+| [VC Barcodes](https://www.w3.org/TR/vc-barcodes/) | v1.0 | Working Draft, 2026-11-30 | `vc_barcodes` | none |
+
+Packages are under `acapy_w3c.specs`. Each records the version and draft it
+follows in its `SPEC` metadata.
 
 Supported DID methods for DID Resolution:
 
@@ -71,19 +80,30 @@ acapy_w3c/
   common/                   code shared by every spec
     config.py               acapy_w3c settings and ACAPY_W3C_* variables
     server.py               public aiohttp server
+    models.py               base pydantic model (camelCase JSON aliases)
+    jsonld.py               JSON-LD document loader
   specs/
     did_resolution/
       __init__.py           setup(): sets up the current version
       v1_0/
-        __init__.py         setup() for v1.0
+        __init__.py         SPEC metadata, setup() for v1.0
         routes.py           9.1 HTTP(S) Binding
         resolve.py          4. DID Resolution, 4.4 DID Resolution Algorithm
         models.py           4.1-4.3, 7, 8: pydantic models
         methods/
           key.py            did:key driver
-tests/                      unit tests sit next to the code they test
+    vc_data_model/v2_0/     models.py, verification.py (7.1)
+    vc_data_integrity/v1_0/ models.py, algorithms.py (4.2-4.6)
+    vc_bitstring_status_list/v1_0/  models.py, algorithms.py (3.1-3.4)
+    vc_recognized_entities/v1_0/    models.py, algorithms.py (4.1-4.4)
+    vc_render_method/v1_0/  models.py, algorithms.py (3.1-3.2)
+    vc_barcodes/v1_0/       models.py, algorithms.py (3.1-3.2),
+                            ecdsa_xi_2023.py (3.2.3)
+  tests/                    plugin-level tests
 docker/                     Dockerfile and default ACA-Py config
 ```
+
+Unit tests for a module go in a `tests/` folder next to it.
 
 ### Versions
 
@@ -98,6 +118,29 @@ release it supports.
 The plugin does not use ACA-Py's `definition.py` versioning. That is
 meant for DIDComm protocol versions, and these endpoints are not DIDComm
 protocols.
+
+### Cryptosuites
+
+Each cryptosuite specification is its own package under `specs/`, with its
+own version directories, for example `specs/vc_di_eddsa/v1_0/` with one
+module per cryptosuite (`eddsa_rdfc_2022.py`, `eddsa_jcs_2022.py`).
+
+`vc_data_integrity` holds the cryptosuite interface (section 3,
+Cryptographic Suites) and a registry keyed by cryptosuite name. Each
+cryptosuite package registers its cryptosuites there in its `setup()`. A
+specification that defines a cryptosuite of its own does the same; for
+example, `vc_barcodes` registers `ecdsa-xi-2023`.
+
+Planned cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa` and
+`vc_di_bbs`.
+
+### JSON-LD
+
+JSON-LD processing uses [pyld](https://github.com/digitalbazaar/pyld),
+which ACA-Py already depends on. JSON-LD is not a package under `specs/`,
+because the plugin does not implement those specifications itself. What the
+plugin adds is a document loader in `common/jsonld.py`. It serves known
+contexts from local copies and does not fetch contexts over the network.
 
 ### Code conventions
 
