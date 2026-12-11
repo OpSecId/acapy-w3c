@@ -34,7 +34,13 @@ variables as a fallback:
 - ``issuers``: VCALM issuer instances, a list of objects with ``id`` and
   ``cryptosuites`` (for example ``[{"id": "rdfc", "cryptosuites":
   ["eddsa-rdfc-2022"]}]``). Default: ``rdfc``, ``jcs`` and ``multi`` (both
-  cryptosuites, two proofs per credential).
+  cryptosuites, two proofs per credential) and ``status`` (eddsa-rdfc-2022,
+  with a revocation BitstringStatusListEntry). An instance with ``status:
+  {"service": <status instance id>, "statusPurposes": [...]}`` adds one
+  status entry per purpose.
+- ``statuses``: VCALM status instances, a list of objects with ``id`` and
+  ``issuer`` (the issuer instance whose key signs the status list
+  credentials). Default: ``default``, signed by ``status``.
 
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
@@ -85,6 +91,7 @@ class Config:
     ui_accent: str | None = None
     base_url: str | None = None
     issuers: tuple = ()
+    statuses: tuple = ()
 
     @property
     def public_url(self) -> str:
@@ -153,6 +160,7 @@ class Config:
             ui_accent=accent(value("ui_accent", "ACAPY_W3C_UI_ACCENT")),
             base_url=(value("base_url", "ACAPY_W3C_BASE_URL") or None),
             issuers=tuple(section.get("issuers") or ()),
+            statuses=tuple(section.get("statuses") or ()),
         )
 
 
