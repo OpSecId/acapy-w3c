@@ -416,11 +416,25 @@ def check_presented_credentials(document: dict, problems: Problems) -> None:
         elif is_enveloped(item, "EnvelopedVerifiableCredential"):
             check_enveloped(item, path, "EnvelopedVerifiableCredential", problems)
         else:
-            for entry in credential_problems(item, json_ld=False):
+            for entry in presented_credential_problems(item):
                 entry = dict(entry)
                 entry["path"] = f"{path}.{entry['path']}"
                 entry["detail"] = f"{path}.{entry['detail']}"
                 problems.append(entry)
+
+
+def presented_credential_problems(item: dict) -> list[dict]:
+    """A presented credential's problems, by its own version.
+
+    A VC Data Model v1.1 credential (first @context
+    https://www.w3.org/2018/credentials/v1) is checked with the v1.1 rules.
+    """
+    # Imported here: the v1.1 checks build on this module
+    from ..v1_1 import validation as v1_1
+
+    if v1_1.is_v1_1(item):
+        return v1_1.credential_problems(item, json_ld=False)
+    return credential_problems(item, json_ld=False)
 
 
 def presentation_problems(document, *, json_ld: bool = True) -> list[dict]:

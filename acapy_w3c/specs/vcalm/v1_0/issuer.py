@@ -18,7 +18,7 @@ from ...vc_data_integrity.v1_0.algorithms import (
     inject_context,
     proof_options,
 )
-from ...vc_data_model.v2_0.validation import credential_problems
+from ...vc_data_model import versions
 from . import http
 from .http import BadRequest, handler, json_response
 from .instances import issuer_instances, signer_for
@@ -49,6 +49,31 @@ def created_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def check_conforming(instance, credential: dict) -> None:
+    """Refuse a credential the instance does not secure: raise BadRequest.
+
+    Only a conforming document is secured (VCDM 2.0 1.3: "A conforming
+    issuer implementation ... MUST include all required properties in the
+    conforming documents it produces"). A VC Data Model v1.1 credential is
+    checked with the v1.1 rules.
+    """
+    problems = versions.credential_problems(
+        {k: v for k, v in credential.items() if k != "proof"}
+    )
+    if problems:
+        raise BadRequest(
+            "the credential is not a conforming document: "
+            + "; ".join(p["detail"] for p in problems)
+        )
+    # Bitstring Status List v1.0 extends VC Data Model v2.0: its entries are
+    # not added to a v1.1 credential
+    if instance.status_purposes and versions.version_of(credential) == "1.1":
+        raise BadRequest(
+            f"issuer instance {instance.id} adds Bitstring Status List entries, "
+            "which need a VC Data Model v2.0 credential"
+        )
+
+
 async def issue(
     request: web.Request, credential: dict, options: dict, *, instance=None
 ) -> dict:
@@ -69,15 +94,7 @@ async def issue(
             f"credential.issuer {issuer_id(credential)!r} does not match this "
             f"issuer instance, {did}"
         )
-    # Only a conforming document is secured (VCDM 2.0 1.3: "A conforming
-    # issuer implementation ... MUST include all required properties in the
-    # conforming documents it produces")
-    problems = credential_problems({k: v for k, v in credential.items() if k != "proof"})
-    if problems:
-        raise BadRequest(
-            "the credential is not a conforming document: "
-            + "; ".join(p["detail"] for p in problems)
-        )
+    check_conforming(instance, credential)
     credential_id = options.get("credentialId")
     if credential_id is not None and not isinstance(credential_id, str):
         raise BadRequest("options.credentialId is not a string")

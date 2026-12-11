@@ -113,9 +113,14 @@ def test_context_not_injected_when_type_mapped():
     assert algorithms.inject_context(document, SUITE) == document
 
 
-def test_data_integrity_suites_inject_nothing():
-    document = load("unsigned-vc11.json")
+def test_data_integrity_suites_inject_data_integrity_context():
+    """2.4.2: DataIntegrityProof gets data-integrity/v2 unless already mapped."""
     rdfc = algorithms.CRYPTOSUITES["eddsa-rdfc-2022"]
+    document = load("unsigned-vc11.json")
+    injected = algorithms.inject_context(document, rdfc)
+    assert injected["@context"] == [*document["@context"], jsonld.DATA_INTEGRITY_V2]
+    # The VC Data Model v2.0 context maps DataIntegrityProof already
+    document = load("unsigned-vc20.json")
     assert algorithms.inject_context(document, rdfc) == document
 
 

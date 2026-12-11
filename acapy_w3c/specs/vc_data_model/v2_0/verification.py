@@ -5,6 +5,9 @@ https://www.w3.org/TR/vc-data-model-2.0/#verification
 
 The securing mechanism is VC Data Integrity 1.0 (embedded proofs), with the
 cryptosuites registered by the cryptosuite specs.
+
+VC Data Model v1.1 documents are verified the same way, with the v1.1
+conformance checks and validity period (see ``vc_data_model.versions``).
 """
 
 from dataclasses import dataclass, field
@@ -20,13 +23,8 @@ from ....common.problems import (
     problem,
 )
 from ...vc_data_integrity.v1_0.algorithms import verify_proof
-from .validation import (
-    as_list,
-    credential_problems,
-    is_enveloped,
-    parse_datetime,
-    presentation_problems,
-)
+from .. import versions
+from .validation import as_list, is_enveloped
 
 VC_MEDIA_TYPE = "application/vc"
 VP_MEDIA_TYPE = "application/vp"
@@ -98,16 +96,21 @@ async def secure(
 
 
 def check_validity_period(credential: dict, result: Result, now=None) -> None:
-    """Timeliness: the credential is valid now (VCDM 4.9; VCALM verify results)."""
+    """Timeliness: the credential is valid now (VCDM 4.9; VCALM verify results).
+
+    For a v1.1 credential the period is issuanceDate to expirationDate
+    (v1.1 4.6 and 4.8).
+    """
     now = now or datetime.now(timezone.utc)
+    start, end = versions.VALIDITY_PERIOD[versions.version_of(credential)]
     for name, in_range in (
-        ("validFrom", lambda t: t <= now),
-        ("validUntil", lambda t: now <= t),
+        (start, lambda t: t <= now),
+        (end, lambda t: now <= t),
     ):
         if name not in credential:
             continue
         value = credential[name]
-        verified = in_range(parse_datetime(value))
+        verified = in_range(versions.parse_datetime(credential, value))
         result.results[name] = {"verified": verified, "input": value}
         if not verified:
             result.status = False
@@ -115,7 +118,7 @@ def check_validity_period(credential: dict, result: Result, now=None) -> None:
                 problem(
                     RANGE_ERROR,
                     f"{name} {value} "
-                    + ("is in the future" if name == "validFrom" else "has passed"),
+                    + ("is in the future" if name == start else "has passed"),
                 )
             )
 
@@ -135,7 +138,9 @@ async def verify_credential(
         )
     # Conforming document first: the order of the steps MAY differ "as long
     # as the implementation returns errors for the same invalid inputs"
-    malformed = credential_problems({k: v for k, v in credential.items() if k != "proof"})
+    malformed = versions.credential_problems(
+        {k: v for k, v in credential.items() if k != "proof"}
+    )
     if malformed:
         return Result(status=False, errors=malformed)
     result = await secure(credential, VC_MEDIA_TYPE, "assertionMethod", profile=profile)
@@ -172,7 +177,7 @@ async def verify_presentation(
             status=False,
             errors=[problem(PARSING_ERROR, "a verifiable presentation is a JSON object")],
         ), []
-    malformed = presentation_problems(
+    malformed = versions.presentation_problems(
         {k: v for k, v in presentation.items() if k != "proof"}
     )
     if malformed:
@@ -239,6 +244,18 @@ async def verify_presented(
             ],
         )
     if "proof" not in credential:
+        # v1.1 4.7: "At least one proof mechanism ... MUST be expressed for a
+        # credential or presentation to be a verifiable credential"
+        if versions.version_of(credential) == "1.1":
+            return Result(
+                status=False,
+                errors=[
+                    ProblemError(
+                        PROOF_VERIFICATION_ERROR,
+                        "a VC 1.1 credential in a presentation needs its own proof",
+                    ).problem()
+                ],
+            )
         return self_asserted(credential, holder_id, result)
     return await verify_credential(
         credential, profile=profile, check_status=check_status, now=now

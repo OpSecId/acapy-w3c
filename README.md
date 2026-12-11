@@ -26,6 +26,7 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 |---|---|---|---|---|
 | [DID Resolution](https://www.w3.org/TR/did-resolution/) | v1.0 | Candidate Recommendation Draft, 2026-11-30 | `did_resolution` | `GET /1.0/identifiers/{did}` |
 | [Verifiable Credentials Data Model](https://www.w3.org/TR/vc-data-model-2.0/) | v2.0 | Recommendation, 2025-05-15 | `vc_data_model` | none |
+| [Verifiable Credentials Data Model](https://www.w3.org/TR/vc-data-model-1.1/) | v1.1 | Recommendation, 2022-03-03 | `vc_data_model` (`v1_1`) | none: accepted by the VCALM issuer and verifier (see [VC 1.1 credentials](#vc-11-credentials)) |
 | [VC Data Integrity](https://www.w3.org/TR/vc-data-integrity/) | 1.0 | Recommendation, 2025-05-15 | `vc_data_integrity` | none |
 | [Bitstring Status List](https://www.w3.org/TR/vc-bitstring-status-list/) | v1.0 | Recommendation, 2025-05-15 | `vc_bitstring_status_list` | none |
 | [Recognized Entities](https://www.w3.org/TR/vc-recognized-entities/) | v1.0 | Working Draft, 2026-12-09 | `vc_recognized_entities` | none |
@@ -139,7 +140,9 @@ acapy_w3c/
           key.py            did:key driver
           webvh.py          did:webvh driver (didwebvh-py)
           webvh_cache.py    fetch cache in Askar
-    vc_data_model/v2_0/     models.py, verification.py (7.1)
+    vc_data_model/v2_0/     models.py, validation.py, verification.py (7.1)
+    vc_data_model/v1_1/     validation.py (4, 5)
+    vc_data_model/versions.py   chooses v1.1 or v2.0 rules per document
     vc_data_integrity/v1_0/ models.py, algorithms.py (4.2-4.6)
     vc_bitstring_status_list/v1_0/  models.py, algorithms.py (3.1-3.4)
     vc_recognized_entities/v1_0/    models.py, algorithms.py (4.1-4.4)
@@ -227,6 +230,34 @@ families, so it has one module per family (`mldsa.py`, `slhdsa.py`,
 
 `bbs-2023` uses the selective disclosure functions that VC DI ECDSA
 defines, in `vc_di_ecdsa/v1_0/selective_disclosure.py`.
+
+### VC 1.1 credentials
+
+The VCALM issuer and verifier also accept VC Data Model v1.1 credentials and
+presentations: documents whose first `@context` is
+`https://www.w3.org/2018/credentials/v1`. Every other document follows the
+v2.0 rules, as before.
+
+- **Checks.** The v1.1 MUSTs of sections 4 and 5: `@context`, `id`, `type`,
+  `credentialSubject`, `issuer`, `issuanceDate` (required) and
+  `expirationDate` as [XMLSCHEMA11-2] dateTimes (the timezone is optional,
+  and read as UTC when absent), and `id` and `type` on `credentialStatus`,
+  `credentialSchema` and `refreshService`. v1.1 does not require every term
+  to be defined, so undefined terms are not refused, but a redefined
+  protected term is. The RDF canonicalizing cryptosuites still refuse
+  undefined terms when signing.
+- **Validity.** `issuanceDate` to `expirationDate`, reported under those
+  names in the verify results.
+- **Issuing.** Proofs work as for v2.0. The `credentials/v1` context does not
+  define `DataIntegrityProof`, so `https://w3id.org/security/data-integrity/v2`
+  is appended unless the contexts already map it (VC Data Integrity 2.4.2).
+  An instance that adds Bitstring Status List entries refuses v1.1
+  credentials, because that status list extends VCDM 2.0.
+- **Presentations.** Each presented credential is checked against its own
+  version. A v1.1 credential needs its own proof: v1.1 has no self-asserted
+  credential secured only by the presentation.
+- **Not supported:** the JWT encoding (v1.1 6.3.1), StatusList2021, and
+  v1.1 presentations made by the holder service.
 
 ### VC JOSE COSE
 

@@ -94,6 +94,11 @@ def proof_options(cryptosuite: Cryptosuite, **values) -> dict:
     return {**options, **values}
 
 
+# 2.4.2: the context to inject for DataIntegrityProof, and its type's IRI
+DATA_INTEGRITY_CONTEXT = jsonld.DATA_INTEGRITY_V2
+DATA_INTEGRITY_PROOF_IRI = "https://w3id.org/security#DataIntegrityProof"
+
+
 def inject_context(document: dict, cryptosuite: Cryptosuite) -> dict:
     """The document with the suite's context appended, if it needs it.
 
@@ -102,14 +107,21 @@ def inject_context(document: dict, cryptosuite: Cryptosuite) -> dict:
 
     "if the Data Integrity terms used in the document are not mapped by
     existing values in the `@context` property, implementations SHOULD
-    inject or append an `@context` property" with a context that declares
-    them. Only suites that name a ``context`` and the IRI of their proof
-    type (``proof_type_iri``) are injected: DataIntegrityProof is defined by
-    the VCDM 2.0 context. The check expands the proof type with the
-    document's contexts, so a context already mapping it is enough.
+    inject or append an `@context` property with a value of
+    `https://w3id.org/security/data-integrity/v2` or one or more contexts
+    with at least the same declarations, such as the Verifiable Credential
+    Data Model v2.0 context". For a DataIntegrityProof that is
+    data-integrity/v2 (a VC Data Model v2.0 document already maps it; a v1.1
+    one may not); a suite with its own proof type names its ``context`` and
+    the IRI of that type (``proof_type_iri``). The check expands the proof
+    type with the document's contexts, so a context already mapping it is
+    enough.
     """
-    context = getattr(cryptosuite, "context", None)
-    iri = getattr(cryptosuite, "proof_type_iri", None)
+    if proof_type_of(cryptosuite) == DATA_INTEGRITY_PROOF:
+        context, iri = DATA_INTEGRITY_CONTEXT, DATA_INTEGRITY_PROOF_IRI
+    else:
+        context = getattr(cryptosuite, "context", None)
+        iri = getattr(cryptosuite, "proof_type_iri", None)
     if not context or not iri or "@context" not in document:
         return document
     current = document["@context"]

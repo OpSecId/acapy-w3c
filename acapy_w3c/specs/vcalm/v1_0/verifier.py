@@ -181,7 +181,7 @@ async def verify_presentation(request: web.Request) -> web.Response:
 
 async def verify_unsecured(request: web.Request, presentation):
     """Verify the credentials of an unsecured presentation."""
-    from ...vc_data_model.v2_0.validation import presentation_problems
+    from ...vc_data_model.versions import presentation_problems
 
     malformed = presentation_problems(presentation)
     if malformed:
