@@ -5,17 +5,18 @@ https://www.w3.org/TR/vcalm/#http-api
 
 Each service is mounted on the plugin's public server under its instance:
 issuer instances at ``/issuers/{issuerId}``, the verifier at
-``/verifiers/{verifierId}`` (VCALM 2.3 Instances: "the /credentials/issue
-endpoint can be provided at the end of a longer URL such as
-/instances/12345/credentials/issue").
+``/verifiers/{verifierId}``, status instances at ``/statuses/{statusId}``
+(VCALM 2.3 Instances: "the /credentials/issue endpoint can be provided at
+the end of a longer URL such as /instances/12345/credentials/issue").
 """
 
 from aiohttp import web
 
-from . import issuer, verifier
+from . import issuer, status, verifier
 
 ISSUER = "/issuers/{issuerId}"
 VERIFIER = "/verifiers/{verifierId}"
+STATUS = "/statuses/{statusId}"
 
 
 def register(app: web.Application) -> None:
@@ -31,6 +32,11 @@ def register(app: web.Application) -> None:
             web.post(VERIFIER + "/credentials/verify", verifier.verify_credential),
             web.post(VERIFIER + "/presentations/verify", verifier.verify_presentation),
             web.post(VERIFIER + "/challenges", verifier.create_challenge),
+            web.post(STATUS + "/status-lists", status.create_status_list),
+            web.get(
+                STATUS + "/status-lists/{id}", status.get_status_list, allow_head=False
+            ),
+            web.post(STATUS + "/credentials/status", status.update_status),
         ]
     )
 

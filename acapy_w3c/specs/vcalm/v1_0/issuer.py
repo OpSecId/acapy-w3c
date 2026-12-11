@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from aiohttp import web
 
 from ....common.problems import ProblemError
+from ...vc_bitstring_status_list.v1_0 import algorithms as status_algorithms
 from ...vc_data_integrity.v1_0.algorithms import (
     CRYPTOSUITES,
     add_proof,
@@ -55,7 +56,7 @@ async def issue(
     """
     instance = instance or instance_of(request)
     store = http.store(request)
-    did, signer = await signer_for(store, instance.id)
+    did, _ = await signer_for(store, instance.id)
 
     if not isinstance(credential, dict):
         raise BadRequest("credential is not an object")
@@ -84,11 +85,37 @@ async def issue(
             f"{', '.join(instance.cryptosuites)}, which have no selective disclosure"
         )
     reference = credential_id or credential.get("id")
+    # Bitstring Status List 3.: a status entry in the credential that breaks
+    # a 2.1 MUST raises MALFORMED_VALUE_ERROR
+    for entry in status_algorithms.find_entries(credential):
+        status_algorithms.raise_malformed(
+            status_algorithms.entry_problems(entry), "BitstringStatusListEntry"
+        )
+    credential = await add_status_entries(request, instance, credential, reference)
 
-    # "If a use case requires an issuer instance to attach multiple proofs to
-    # the provided credential, the instance MUST attach all of these proofs
-    # in response to a single call". Existing proofs: Proof Sets (new proofs
-    # appended, not bound to the existing ones).
+    secured = await secure(store, instance, credential)
+
+    # The stored copy is what GET /credentials/{id} returns; issuing again
+    # with the same id replaces it
+    if reference is not None:
+        await store.put(
+            CREDENTIALS,
+            reference,
+            {"verifiableCredential": secured, "issuer": instance.id},
+            {"issuer": instance.id},
+        )
+    return secured
+
+
+async def secure(store, instance, credential: dict) -> dict:
+    """The credential with one proof per cryptosuite of the instance.
+
+    "If a use case requires an issuer instance to attach multiple proofs to
+    the provided credential, the instance MUST attach all of these proofs in
+    response to a single call". Existing proofs: Proof Sets (new proofs
+    appended, not bound to the existing ones).
+    """
+    _, signer = await signer_for(store, instance.id)
     secured = copy.deepcopy(credential)
     created = created_now()
     for name in instance.cryptosuites:
@@ -105,17 +132,34 @@ async def issue(
             )
         else:
             secured = await add_proof(secured, CRYPTOSUITES[name], proof_options, signer)
-
-    # The stored copy is what GET /credentials/{id} returns; issuing again
-    # with the same id replaces it
-    if reference is not None:
-        await store.put(
-            CREDENTIALS,
-            reference,
-            {"verifiableCredential": secured, "issuer": instance.id},
-            {"issuer": instance.id},
-        )
     return secured
+
+
+async def add_status_entries(request, instance, credential: dict, reference) -> dict:
+    """The credential with the instance's status entries added.
+
+    VCALM 2.3: the instance knows "whether or not a status list is
+    involved". One BitstringStatusListEntry per configured status purpose,
+    after any credentialStatus the credential already has.
+    """
+    if not instance.status_purposes:
+        return credential
+    from . import status
+
+    entries = [
+        await status.allocate(request, instance.status_service, purpose, reference)
+        for purpose in instance.status_purposes
+    ]
+    existing = credential.get("credentialStatus")
+    combined = ([] if existing is None else as_list(existing)) + entries
+    credential = dict(credential)
+    credential["credentialStatus"] = combined[0] if len(combined) == 1 else combined
+    return credential
+
+
+def as_list(value) -> list:
+    """A value as a list."""
+    return value if isinstance(value, list) else [value]
 
 
 @handler

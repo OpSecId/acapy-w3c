@@ -11,6 +11,7 @@ response for a presentation that does not verify, and the VCALM test suite
 accepts either; 400 is listed for both endpoints.
 """
 
+import json
 import secrets
 
 from aiohttp import web
@@ -58,12 +59,37 @@ def check_options(options: dict) -> None:
 
 
 def status_checker(request: web.Request):
-    """The credentialStatus check used by verification (Bitstring Status List)."""
+    """The credentialStatus check used by verification (Bitstring Status List).
+
+    Status lists this server publishes are read from its store; others are
+    fetched (public addresses only, unless allow_private_hosts is set).
+    """
+    from ...did_resolution.v1_0.methods.webvh_cache import fetch_text
     from ...vc_bitstring_status_list.v1_0 import algorithms
+    from . import status
+
+    config = http.config(request)
+    profile = request.app.get(http.PROFILE_KEY)
+
+    async def dereference(url: str) -> dict:
+        local = await status.local_list(request, url)
+        if local is not None:
+            return local
+        return json.loads(
+            await fetch_text(
+                url,
+                config.max_fetch_bytes,
+                allow_private_hosts=config.allow_private_hosts,
+            )
+        )
+
+    async def verify(list_credential: dict):
+        result = await verification.verify_credential(list_credential, profile=profile)
+        return result.status, result.errors
 
     async def check(credential: dict):
         return await algorithms.check_credential_status(
-            credential, profile=request.app.get(http.PROFILE_KEY)
+            credential, dereference=dereference, verify=verify
         )
 
     return check

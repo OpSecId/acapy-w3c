@@ -20,4 +20,4 @@ SPEC = {
 
 async def setup(context: InjectionContext):
     """Set up Bitstring Status List v1.0."""
-    LOGGER.info("Bitstring Status List v1.0 loaded; not implemented yet.")
+    LOGGER.info("Bitstring Status List v1.0 loaded (status service under /statuses).")
