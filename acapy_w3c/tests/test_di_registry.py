@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from acapy_w3c.specs import vc_di_ecdsa, vc_di_eddsa  # noqa: F401
@@ -67,3 +69,33 @@ def test_register_duplicate_proof_type(registry):
         registry.register(Suite("other-2026", proof_type="Ed25519Signature2020"))
     assert registry.PROOF_TYPES["Ed25519Signature2020"] is existing
     assert "other-2026" not in registry.CRYPTOSUITES
+
+
+def readme_cryptosuites():
+    """The cryptosuite names in the README's registered cryptosuites table."""
+    readme = (Path(__file__).parents[2] / "README.md").read_text()
+    header = "| Cryptosuite | Proof type |"
+    lines = readme[readme.index(header) :].splitlines()[2:]
+    names = []
+    for line in lines:
+        if not line.startswith("|"):
+            break
+        names.append(line.split("|")[1].strip().strip("`"))
+    return names
+
+
+def test_readme_lists_registered_suites():
+    assert sorted(readme_cryptosuites()) == sorted(algorithms.CRYPTOSUITES)
+
+
+def test_readme_proof_types_and_key_types():
+    readme = (Path(__file__).parents[2] / "README.md").read_text()
+    for name, suite in algorithms.CRYPTOSUITES.items():
+        row = next(
+            line for line in readme.splitlines() if line.startswith(f"| `{name}` |")
+        )
+        cells = [cell.strip().strip("`") for cell in row.split("|")[1:-1]]
+        assert cells[1] == algorithms.proof_type_of(suite)
+        assert cells[4] == ", ".join(getattr(suite, "key_types", ("Ed25519",)))
+        sd = getattr(suite, "selective_disclosure", False)
+        assert cells[5] == ("yes" if sd else "no")

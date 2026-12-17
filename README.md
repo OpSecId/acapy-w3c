@@ -33,7 +33,7 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 | [VC Rendering Methods](https://www.w3.org/TR/vc-render-method/) | v1.0 | Working Draft, 2026-12-01 | `vc_render_method` | none |
 | [VC Barcodes](https://www.w3.org/TR/vc-barcodes/) | v1.0 | Working Draft, 2026-11-30 | `vc_barcodes` | none |
 | [Securing VCs using JOSE and COSE](https://www.w3.org/TR/vc-jose-cose/) | v1.0 | Recommendation, 2026-10-13 | `vc_jose_cose` | none: library and command line (see [VC JOSE COSE](#vc-jose-cose)) |
-| [Data Integrity EdDSA Cryptosuites](https://www.w3.org/TR/vc-di-eddsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_eddsa` | none |
+| [Data Integrity EdDSA Cryptosuites](https://www.w3.org/TR/vc-di-eddsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_eddsa` | none (`eddsa-rdfc-2022`, `eddsa-jcs-2022` and `Ed25519Signature2020`, used by the VCALM issuer and verifier) |
 | [Data Integrity ECDSA Cryptosuites](https://www.w3.org/TR/vc-di-ecdsa/) | v1.0 | Recommendation, 2025-05-15 | `vc_di_ecdsa` | none (`ecdsa-rdfc-2019`, `ecdsa-jcs-2019` and `ecdsa-sd-2023`, used by the VCALM issuer and verifier) |
 | [Data Integrity BBS Cryptosuites](https://www.w3.org/TR/vc-di-bbs/) | v1.0 | Candidate Recommendation Draft, 2026-09-10 | `vc_di_bbs` | none |
 | [Quantum-Resistant Cryptosuites](https://www.w3.org/TR/vc-di-quantum-resistant/) | v1.0 | First Public Working Draft, 2026-06-16 | `vc_di_quantum_resistant` | none |
@@ -203,15 +203,27 @@ module per cryptosuite (`eddsa_rdfc_2022.py`, `eddsa_jcs_2022.py`).
 
 `vc_data_integrity` holds the cryptosuite interface (section 3,
 Cryptographic Suites) and a registry keyed by cryptosuite name. Each
-cryptosuite package registers its cryptosuites there in its `setup()`. A
-specification that defines a cryptosuite of its own does the same; for
-example, `vc_barcodes` registers `ecdsa-xi-2023`.
+cryptosuite package registers its cryptosuites there when the package is
+imported. A specification that defines a cryptosuite of its own will do the
+same; for example, `vc_barcodes` for `ecdsa-xi-2023` (not implemented yet).
 
 Cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa`, `vc_di_bbs` and
 `vc_di_quantum_resistant`. Each cryptosuite module sets `CRYPTOSUITE` (or
 `CRYPTOSUITES`) to the names it registers. Algorithms a specification
 shares between its cryptosuites go in `common.py`, or in
 `selective_disclosure.py` for the selective disclosure functions.
+
+Registered cryptosuites (`tests/test_di_registry.py` checks this table
+against the registry):
+
+| Cryptosuite | Proof type | Specification | Module | Key types | Selective disclosure |
+|---|---|---|---|---|---|
+| `eddsa-rdfc-2022` | `DataIntegrityProof` | VC DI EdDSA 3.2 | `vc_di_eddsa/v1_0/eddsa_rdfc_2022.py` | Ed25519 | no |
+| `eddsa-jcs-2022` | `DataIntegrityProof` | VC DI EdDSA 3.3 | `vc_di_eddsa/v1_0/eddsa_jcs_2022.py` | Ed25519 | no |
+| `Ed25519Signature2020` | `Ed25519Signature2020` | VC DI EdDSA Appendix A | `vc_di_eddsa/v1_0/ed25519_signature_2020.py` | Ed25519 | no |
+| `ecdsa-rdfc-2019` | `DataIntegrityProof` | VC DI ECDSA 3.2 | `vc_di_ecdsa/v1_0/ecdsa_rdfc_2019.py` | P-256, P-384 | no |
+| `ecdsa-jcs-2019` | `DataIntegrityProof` | VC DI ECDSA 3.3 | `vc_di_ecdsa/v1_0/ecdsa_jcs_2019.py` | P-256, P-384 | no |
+| `ecdsa-sd-2023` | `DataIntegrityProof` | VC DI ECDSA 3.5-3.6 | `vc_di_ecdsa/v1_0/ecdsa_sd_2023.py` | P-256 | yes |
 
 `Ed25519Signature2020` (VC DI EdDSA, Appendix A) is the earlier suite whose
 proofs have their own type and no `cryptosuite`. It is registered by that
