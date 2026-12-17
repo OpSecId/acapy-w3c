@@ -20,4 +20,4 @@ SPEC = {
 
 async def setup(context: InjectionContext):
     """Set up VC Data Integrity 1.0."""
-    LOGGER.info("VC Data Integrity 1.0 loaded; not implemented yet.")
+    LOGGER.info("VC Data Integrity 1.0 loaded: add and verify proof algorithms")

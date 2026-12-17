@@ -46,7 +46,21 @@ class CryptosuiteResult:
 
 
 class Cryptosuite(Protocol):
-    """A cryptosuite instance (4.1 Processing Model; Instantiate Cryptosuite)."""
+    """A cryptosuite instance (4.1 Processing Model; Instantiate Cryptosuite).
+
+    A suite may also set these attributes. Code that reads them falls back
+    to the default when a suite leaves one out.
+
+    - ``proof_type``: the proof type the suite creates. Default
+      ``DataIntegrityProof``. A suite with another proof type (such as
+      Ed25519Signature2020) is found by that type, not by ``name``.
+    - ``context`` and ``proof_type_iri``: for a suite with its own proof type,
+      the context that defines it and the IRI that type maps to. Default None.
+    - ``key_types``: the multikey types the suite signs with. Default
+      Ed25519 only.
+    - ``selective_disclosure``: True for a suite that creates base proofs
+      for selective disclosure (such as ecdsa-sd-2023). Default False.
+    """
 
     name: str
 
