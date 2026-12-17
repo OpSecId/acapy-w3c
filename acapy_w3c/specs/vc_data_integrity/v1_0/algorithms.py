@@ -49,10 +49,19 @@ def register(cryptosuite: Cryptosuite) -> None:
     """Register a cryptosuite under its name.
 
     A suite with a ``proof_type`` other than DataIntegrityProof is also
-    registered under that proof type.
+    registered under that proof type. Registering the same instance again
+    does nothing; a different suite under a name or proof type already
+    taken raises ValueError, so one suite cannot silently replace another.
     """
-    CRYPTOSUITES[cryptosuite.name] = cryptosuite
     proof_type = proof_type_of(cryptosuite)
+    registered = CRYPTOSUITES.get(cryptosuite.name)
+    if registered is not None and registered is not cryptosuite:
+        raise ValueError(f"cryptosuite {cryptosuite.name!r} is already registered")
+    if proof_type != DATA_INTEGRITY_PROOF:
+        registered = PROOF_TYPES.get(proof_type)
+        if registered is not None and registered is not cryptosuite:
+            raise ValueError(f"proof type {proof_type!r} is already registered")
+    CRYPTOSUITES[cryptosuite.name] = cryptosuite
     if proof_type != DATA_INTEGRITY_PROOF:
         PROOF_TYPES[proof_type] = cryptosuite
 
