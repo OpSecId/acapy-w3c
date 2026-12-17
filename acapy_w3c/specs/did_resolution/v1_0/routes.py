@@ -19,7 +19,7 @@ from ....common.config import Config
 from ....common.server import CONFIG_KEY, PROFILE_KEY
 from . import models
 from .models import ResolutionOptions, ResolutionResult
-from .resolve import parse_accept, resolve
+from .resolver import parse_accept, resolve
 
 # {did:.+} also matches input with "/", so it is answered with INVALID_DID
 # rather than a 404 for an unknown path

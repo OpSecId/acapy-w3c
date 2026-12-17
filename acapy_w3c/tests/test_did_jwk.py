@@ -5,7 +5,7 @@ import pytest
 
 from acapy_w3c.specs.did_resolution.v1_0.methods import MethodError, jwk
 from acapy_w3c.specs.did_resolution.v1_0.models import ResolutionOptions
-from acapy_w3c.specs.did_resolution.v1_0.resolve import resolve
+from acapy_w3c.specs.did_resolution.v1_0.resolver import resolve
 
 CONTEXT = [
     "https://www.w3.org/ns/did/v1",

@@ -10,7 +10,7 @@ from acapy_w3c.specs.did_resolution.v1_0.methods.webvh_cache import (
     FetchError,
 )
 from acapy_w3c.specs.did_resolution.v1_0.models import ResolutionOptions
-from acapy_w3c.specs.did_resolution.v1_0.resolve import resolve
+from acapy_w3c.specs.did_resolution.v1_0.resolver import resolve
 
 DID = "did:web:example.com"
 URL = "https://example.com/.well-known/did.json"

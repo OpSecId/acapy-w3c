@@ -123,7 +123,7 @@ async def dereference(url: str, profile=None) -> dict | None:
     """Dereference a controller document URL (a DID) with the DID resolver."""
     # Imported here: the resolver imports this package's modules
     from ..specs.did_resolution.v1_0.models import ResolutionOptions
-    from ..specs.did_resolution.v1_0.resolve import resolve
+    from ..specs.did_resolution.v1_0.resolver import resolve
 
     if not url.startswith("did:"):
         return None
