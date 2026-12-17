@@ -1,4 +1,4 @@
-"""The DID resolution function and its algorithm.
+"""The DID resolver: the resolve function and its algorithm.
 
 Spec: 4. DID Resolution
 https://www.w3.org/TR/did-resolution/#resolving

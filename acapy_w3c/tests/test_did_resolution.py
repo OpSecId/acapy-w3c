@@ -8,7 +8,7 @@ from acapy_w3c.common.config import Config
 from acapy_w3c.common.server import CONFIG_KEY
 from acapy_w3c.specs.did_resolution.v1_0 import routes
 from acapy_w3c.specs.did_resolution.v1_0.models import ResolutionOptions
-from acapy_w3c.specs.did_resolution.v1_0.resolve import parse_accept, resolve
+from acapy_w3c.specs.did_resolution.v1_0.resolver import parse_accept, resolve
 
 P256 = "did:key:zDnaerx9CtbPJ1q36T5Ln5wYt3MQYeGRG5ehnPAmxcf5mDZpv"
 ERROR = "https://www.w3.org/ns/did#"

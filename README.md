@@ -134,7 +134,8 @@ acapy_w3c/
       v1_0/
         __init__.py         SPEC metadata, setup() for v1.0
         routes.py           9.1 HTTP(S) Binding
-        resolve.py          4. DID Resolution, 4.4 DID Resolution Algorithm
+        resolver.py         4. DID Resolution, 4.4 DID Resolution Algorithm
+        dereferencer.py     5. DID URL Dereferencing (stub, not implemented)
         models.py           4.1-4.3, 7, 8: pydantic models
         methods/
           key.py            did:key driver
