@@ -3,7 +3,8 @@
 Spec: https://www.w3.org/TR/vc-bitstring-status-list/
 
 - 2.1 BitstringStatusListEntry and 2.2 BitstringStatusListCredential:
-  ``entry_problems`` and ``list_credential_problems``.
+  ``entry_problems`` and ``list_credential_problems``. The statusPurpose
+  values and their handling are in ``purposes``.
 - 3. Algorithms: "If an implementation of any of the algorithms in this
   section processes a property defined in Section 2. Data Model whose value
   is malformed due to not complying with associated "MUST" statements, a
@@ -30,6 +31,7 @@ from ....common.problems import (
     STATUS_VERIFICATION_ERROR,
     ProblemError,
 )
+from .purposes import INVALIDATING_PURPOSES, MESSAGE, message_for
 
 ENTRY_TYPE = "BitstringStatusListEntry"
 LIST_CREDENTIAL_TYPE = "BitstringStatusListCredential"
@@ -48,11 +50,6 @@ BASE10 = re.compile(r"0|[1-9][0-9]*")
 # the status prefixed with 0x"
 HEX_STATUS = re.compile(r"0x[0-9a-fA-F]+")
 URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:\S+")
-# 2.1 statusPurpose: revocation is "Used to cancel the validity" and
-# suspension "Used to temporarily prevent the acceptance" of a credential;
-# refresh "does not invalidate the verifiable credential", and message
-# conveys a message.
-INVALIDATING_PURPOSES = {"revocation", "suspension"}
 
 Dereference = Callable[[str], Awaitable[dict]]
 VerifyCredential = Callable[[dict], Awaitable[tuple[bool, list]]]
@@ -162,7 +159,7 @@ def list_credential_problems(credential) -> list[str]:
         problems.append("credentialSubject.statusPurpose is not one or more strings")
     # "credentialSubject.statusSize MUST be specified when this
     # statusPurpose value [message] is used."
-    elif "message" in as_list(purposes) and "statusSize" not in subject:
+    elif MESSAGE in as_list(purposes) and "statusSize" not in subject:
         problems.append("statusPurpose message without credentialSubject.statusSize")
     if not isinstance(subject.get("encodedList"), str):
         problems.append("credentialSubject.encodedList is not a string")
@@ -417,25 +414,10 @@ async def validate(
     # 14. "If the statusPurpose is message, set the message key in result to
     # the corresponding message of the value as indicated in the
     # statusMessages array."
-    if purpose == "message":
+    if purpose == MESSAGE:
         result["message"] = message_for(entry, status)
     # 15. "Return result."
     return result
-
-
-def message_for(entry: dict, status: int) -> str:
-    """The statusMessage message for a status value.
-
-    2.1: "If the statusMessage array is not present, the message values
-    associated with the status bit values of 1 and 0 are "set" and "unset",
-    respectively."
-    """
-    if "statusMessage" not in entry:
-        return "set" if status else "unset"
-    for item in entry["statusMessage"]:
-        if int(item["status"], 16) == status:
-            return item["message"]
-    return "undefined"
 
 
 async def check_credential_status(

@@ -144,7 +144,7 @@ acapy_w3c/
     vc_data_model/v1_1/     validation.py (4, 5)
     vc_data_model/versions.py   chooses v1.1 or v2.0 rules per document
     vc_data_integrity/v1_0/ models.py, algorithms.py (4.2-4.6)
-    vc_bitstring_status_list/v1_0/  models.py, algorithms.py (3.1-3.4)
+    vc_bitstring_status_list/v1_0/  models.py, purposes.py (2.1), algorithms.py (3.1-3.4)
     vc_recognized_entities/v1_0/    models.py, algorithms.py (4.1-4.4)
     vc_render_method/v1_0/  models.py, algorithms.py (3.1-3.2)
     vc_barcodes/v1_0/       models.py, algorithms.py (3.1-3.2),
