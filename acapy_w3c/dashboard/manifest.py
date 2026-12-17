@@ -12,12 +12,13 @@ import json
 
 from aiohttp import web
 
-from ..specs.vcalm.v1_0 import coordinator, http
+from ..specs.vcalm.v1_0 import http
 from ..specs.vcalm.v1_0.instances import (
     issuer_instances,
     signer_for,
     status_instances,
 )
+from ..specs.vcalm.v1_0.workflows import interactions
 
 SUITES = (
     ("vc-data-model-2.0", "Verifiable Credentials Data Model v2.0"),
@@ -176,13 +177,13 @@ async def latest_interaction(request: web.Request) -> str | None:
     """The newest interaction URL, for the VCALM suite's ``interactionUrl``."""
     found = [
         record
-        for record in await http.store(request).find(coordinator.INTERACTIONS)
+        for record in await http.store(request).find(interactions.INTERACTIONS)
         if "id" in record
     ]
     if not found:
         return None
     newest = max(found, key=lambda record: record.get("created", 0))
-    return coordinator.interaction_url(request, newest["id"])
+    return interactions.interaction_url(request, newest["id"])
 
 
 async def build(request: web.Request) -> dict:

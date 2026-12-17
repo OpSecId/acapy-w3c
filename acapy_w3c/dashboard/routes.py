@@ -23,7 +23,7 @@ from urllib.parse import quote
 from aiohttp import web
 
 from ..specs.did_resolution.v1_0 import routes as resolution
-from ..specs.vcalm.v1_0 import coordinator, http
+from ..specs.vcalm.v1_0 import http
 from ..specs.vcalm.v1_0.auth import oauth2
 from ..specs.vcalm.v1_0.instances import (
     holder_instances,
@@ -33,6 +33,8 @@ from ..specs.vcalm.v1_0.instances import (
 )
 from ..specs.vcalm.v1_0.services import holder, issuer, status, verifier
 from ..specs.vcalm.v1_0.services import workflow as workflow_service
+from ..specs.vcalm.v1_0.workflows import exchanges as workflow_exchanges
+from ..specs.vcalm.v1_0.workflows import interactions
 from . import auth, manifest
 
 PAGE_FILE = Path(__file__).parent / "static" / "index.html"
@@ -102,14 +104,14 @@ async def list_workflows(request: web.Request) -> web.Response:
     """GET /workflows: the workflows, newest steps first."""
     store = http.store(request)
     found = []
-    for workflow in await store.find(workflow_service.WORKFLOWS):
+    for workflow in await store.find(workflow_exchanges.WORKFLOWS):
         exchanges = await store.find(
-            workflow_service.EXCHANGES, {"workflowId": workflow["id"]}
+            workflow_exchanges.EXCHANGES, {"workflowId": workflow["id"]}
         )
         found.append(
             {
                 "id": workflow["id"],
-                "url": workflow_service.workflow_url(request, workflow["id"]),
+                "url": workflow_exchanges.workflow_url(request, workflow["id"]),
                 "initialStep": workflow.get("initialStep"),
                 "steps": list(workflow.get("steps", {})),
                 "exchanges": len(exchanges),
@@ -121,15 +123,15 @@ async def list_workflows(request: web.Request) -> web.Response:
 @http.handler
 async def list_exchanges(request: web.Request) -> web.Response:
     """GET /workflows/{id}/exchanges: the workflow's exchanges and their state."""
-    workflow = await workflow_service.load_workflow(request)
+    workflow = await workflow_exchanges.load_workflow(request)
     exchanges = await http.store(request).find(
-        workflow_service.EXCHANGES, {"workflowId": workflow["id"]}
+        workflow_exchanges.EXCHANGES, {"workflowId": workflow["id"]}
     )
     return http.json_response(
         [
             {
-                **workflow_service.exchange_state(exchange),
-                "url": workflow_service.exchange_url(
+                **workflow_exchanges.exchange_state(exchange),
+                "url": workflow_exchanges.exchange_url(
                     request, workflow["id"], exchange["id"]
                 ),
             }
@@ -140,13 +142,13 @@ async def list_exchanges(request: web.Request) -> web.Response:
 
 async def list_interactions(request: web.Request) -> web.Response:
     """GET /interactions: the interaction URLs, newest first."""
-    found = await http.store(request).find(coordinator.INTERACTIONS)
+    found = await http.store(request).find(interactions.INTERACTIONS)
     return http.json_response(
         [
             {
                 **record,
-                "interactionUrl": coordinator.interaction_url(request, record["id"]),
-                "exchange": workflow_service.exchange_url(
+                "interactionUrl": interactions.interaction_url(request, record["id"]),
+                "exchange": workflow_exchanges.exchange_url(
                     request, record["workflowId"], record["exchangeId"]
                 ),
             }
@@ -160,11 +162,11 @@ async def list_interactions(request: web.Request) -> web.Response:
 async def interaction_protocols(request: web.Request) -> web.Response:
     """GET /interactions/{id}/protocols: what the interaction URL answers in JSON."""
     record = await http.store(request).get(
-        coordinator.INTERACTIONS, request.match_info["interactionId"]
+        interactions.INTERACTIONS, request.match_info["interactionId"]
     )
     if record is None:
         raise http.BadRequest("interaction not found", status=404, title="Not Found")
-    return http.json_response(coordinator.protocols_of(request, record))
+    return http.json_response(interactions.protocols_of(request, record))
 
 
 async def list_status_lists(request: web.Request) -> web.Response:
@@ -358,8 +360,8 @@ ROUTES = [
     ("GET", "/identifiers/{did:.+}", resolution.resolve_did, "open"),
     # Interactions (3.7)
     ("GET", "/interactions", list_interactions, "read"),
-    ("POST", "/interactions", coordinator.create_interaction, "create"),
-    ("GET", "/interactions/{interactionId}", coordinator.get_interaction, "open"),
+    ("POST", "/interactions", interactions.create_interaction, "create"),
+    ("GET", "/interactions/{interactionId}", interactions.get_interaction, "open"),
     ("GET", "/interactions/{interactionId}/protocols", interaction_protocols, "open"),
     # Workflows and exchanges (3.6)
     ("GET", "/workflows", list_workflows, "read"),

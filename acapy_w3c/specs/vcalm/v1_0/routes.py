@@ -9,15 +9,16 @@ instance: issuer instances at ``/issuers/{issuerId}``, verifiers at
 instances at ``/statuses/{statusId}`` (VCALM 2.3 Instances: "the
 /credentials/issue endpoint can be provided at the end of a longer URL such
 as /instances/12345/credentials/issue"). The workflow service is at
-``/workflows`` and the coordinator's interaction URLs at ``/interactions``.
+``/workflows`` and the coordinator's interaction URLs at ``/interactions``
+(``workflows/interactions.py``).
 The OAuth 2.0 token endpoint is ``/oauth2/token``.
 """
 
 from aiohttp import web
 
-from . import coordinator
 from .auth import oauth2
 from .services import holder, issuer, status, verifier, workflow
+from .workflows import callbacks, interactions
 
 ISSUER = "/issuers/{issuerId}"
 VERIFIER = "/verifiers/{verifierId}"
@@ -80,12 +81,12 @@ def register(app: web.Application) -> None:
                 EXCHANGE + "/invite-request/response",
                 workflow.invite_request_response,
             ),
-            web.post("/callbacks/{localCallbackId}", coordinator.receive_callback),
+            web.post("/callbacks/{localCallbackId}", callbacks.receive_callback),
             # 3.7 Initiating Interactions
-            web.post("/interactions", coordinator.create_interaction),
+            web.post("/interactions", interactions.create_interaction),
             web.get(
                 "/interactions/{interactionId}",
-                coordinator.get_interaction,
+                interactions.get_interaction,
                 allow_head=False,
             ),
             # Appendix E Status
