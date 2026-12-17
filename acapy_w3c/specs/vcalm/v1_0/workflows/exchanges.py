@@ -1,4 +1,4 @@
-"""The workflow service: workflows and exchanges.
+"""Exchanges: records, locking, expiry, and running a workflow's steps.
 
 Spec: VCALM v1.0, 3.6 Workflows and Exchanges
 https://www.w3.org/TR/vcalm/#workflows-and-exchanges
@@ -30,49 +30,34 @@ that instance's DID.
 
 import asyncio
 import copy
-import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-import aiohttp
 from aiohttp import web
 from jsonschema import Draft202012Validator
 
-from ....common.problems import ProblemError
-from ...vc_data_model.v2_0 import verification
-from ...vc_data_model.v2_0.validation import as_list, is_url
-from . import encryption, http, issuer, templates
-from .http import BadRequest, handler, json_response
-from .instances import issuer_instances, signer_for
+from .....common.problems import ProblemError
+from ....vc_data_model.v2_0 import verification
+from ....vc_data_model.v2_0.validation import as_list
+from .. import http
+from ..http import BadRequest
+from ..instances import issuer_instances, signer_for
+from ..services import issuer
+from . import callbacks, encryption, templates
+from .config import find_template, step_problems
 from .presentation_request import request_problems, response_problems
 from .templates import TemplateError
-from .workflow_config import find_template, step_problems, workflow_problems
-
-LOGGER = logging.getLogger(__name__)
 
 WORKFLOWS = "workflow"
 EXCHANGES = "exchange"
 VC_V2 = "https://www.w3.org/ns/credentials/v2"
 DEFAULT_LIFETIME = timedelta(minutes=15)
-CALLBACK_TIMEOUT = aiohttp.ClientTimeout(total=10)
-# ExchangeParticipationClientMessage properties
-CLIENT_MESSAGE_KEYS = {
-    "verifiablePresentation",
-    "verifiablePresentationRequest",
-    "exchangeVerifiablePresentation",
-    "redirectUrl",
-    "referenceId",
-}
-# InviteResponse properties (3.7.5)
-INVITE_RESPONSE_KEYS = {"url", "purpose", "referenceId"}
 # Exchange record fields returned by Get Exchange State (GetExchangeResponse)
 STATE_FIELDS = ("id", "sequence", "expires", "step", "state", "lastError", "variables")
 
 # One lock per exchange: messages to an exchange are handled one at a time
 _LOCKS: dict[str, asyncio.Lock] = {}
-# Callbacks in flight, kept so they are not collected before they finish
-_CALLBACKS: set = set()
 
 
 # URLs and records
@@ -166,153 +151,14 @@ def expired(exchange: dict) -> bool:
     return parse_timestamp(exchange["expires"]) <= now()
 
 
-# 3.6.1 Create Workflow, 3.6.2 Get Workflow Configuration
-
-
-@handler
-async def create_workflow(request: web.Request) -> web.Response:
-    """Create a workflow.
-
-    POST /workflows
-    Spec: 3.6.1 Create Workflow
-    https://www.w3.org/TR/vcalm/#create-workflow
-    """
-    body = await http.read_json(request)
-    problems = workflow_problems(body)
-    if problems:
-        raise BadRequest("the workflow is not valid: " + "; ".join(problems))
-    # id: "The ID that will be used for the created workflow. Passing an ID
-    # is OPTIONAL."
-    workflow_id = body.get("id") or f"urn:uuid:{uuid.uuid4()}"
-    workflow = {**body, "id": workflow_id}
-    if not await http.store(request).insert(WORKFLOWS, workflow_id, workflow):
-        raise BadRequest(f"a workflow with id {workflow_id!r} already exists")
-    # "Creates a new workflow and returns location of workflow metadata in a
-    # response header."
-    response = json_response({"id": workflow_id}, 201)
-    response.headers["Location"] = workflow_url(request, workflow_id)
-    return response
-
-
-@handler
-async def get_workflow(request: web.Request) -> web.Response:
-    """Get a workflow's configuration.
-
-    GET /workflows/{localWorkflowId}
-    Spec: 3.6.2 Get Workflow Configuration
-    https://www.w3.org/TR/vcalm/#get-workflow-configuration
-    """
-    return json_response(await load_workflow(request))
-
-
-# 3.6.3 Create Exchange, 3.6.7 Get Exchange State
-
-
-@handler
-async def create_exchange(request: web.Request) -> web.Response:
-    """Create an exchange.
-
-    POST /workflows/{localWorkflowId}/exchanges
-    Spec: 3.6.3 Create Exchange
-    https://www.w3.org/TR/vcalm/#create-exchange
-    """
-    workflow = await load_workflow(request)
-    body = await http.read_json(request, allow_empty=True)
-    http.only_keys(body, {"expires", "variables", "openId"}, "the request body")
-    if "openId" in body:
-        raise BadRequest("openId: this service does not support OID4VCI or OID4VP")
-    variables = body.get("variables", {})
-    if not isinstance(variables, dict):
-        raise BadRequest("variables is not an object")
-    if "expires" in body:
-        # expires: "The date and time (expressed as an XML Schema
-        # dateTimeStamp) that the exchange expires."
-        moment = parse_timestamp(body["expires"])
-        if moment is None:
-            raise BadRequest("expires is not an XML Schema dateTimeStamp")
-        if moment <= now():
-            raise BadRequest("expires is not in the future")
-        expires = body["expires"]
-    else:
-        expires = timestamp(now() + DEFAULT_LIFETIME)
-    exchange_id = str(uuid.uuid4())
-    exchange = {
-        # id: "The local exchange ID that identifies the exchange."
-        "id": exchange_id,
-        # sequence: "Set to 0 on creation."
-        "sequence": 0,
-        "expires": expires,
-        "step": workflow["initialStep"],
-        # state: 'set to "pending" on creation'
-        "state": "pending",
-        "variables": copy.deepcopy(variables),
-        "workflowId": workflow["id"],
-        "challenges": {},
-    }
-    await save_exchange(request, exchange)
-    response = json_response({"id": exchange_id}, 201)
-    response.headers["Location"] = exchange_url(request, workflow["id"], exchange_id)
-    return response
-
-
 def exchange_state(exchange: dict) -> dict:
     """The exchange as Get Exchange State returns it (no keys, no internals)."""
     return {name: exchange[name] for name in STATE_FIELDS if name in exchange}
 
 
-@handler
-async def get_exchange_state(request: web.Request) -> web.Response:
-    """Get an exchange's state.
-
-    GET /workflows/{localWorkflowId}/exchanges/{localExchangeId}
-    Spec: 3.6.7 Get Exchange State
-    https://www.w3.org/TR/vcalm/#get-exchange-state
-    """
-    _, exchange = await load_exchange(request)
-    if exchange["state"] in ("pending", "active") and expired(exchange):
-        exchange["state"] = "invalid"
-    return json_response(exchange_state(exchange))
-
-
-# 3.6.4 Get Exchange Protocols, 3.6.5 Get Current Exchange VPR
-
-
 def exchange_protocols(url: str) -> dict:
     """The protocols of an exchange: this API (3.7.6) and inviteRequest (3.7.5)."""
     return {"vcapi": url, "inviteRequest": f"{url}/invite-request/response"}
-
-
-@handler
-async def get_exchange_protocols(request: web.Request) -> web.Response:
-    """Get the protocols an exchange supports.
-
-    GET /workflows/{localWorkflowId}/exchanges/{localExchangeId}/protocols
-    Spec: 3.6.4 Get Exchange Protocols
-    https://www.w3.org/TR/vcalm/#get-exchange-protocols
-    """
-    workflow, exchange = await load_exchange(request)
-    url = exchange_url(request, workflow["id"], exchange["id"])
-    return json_response({"protocols": exchange_protocols(url)})
-
-
-@handler
-async def get_current_request(request: web.Request) -> web.Response:
-    """Get the exchange's current verifiable presentation request.
-
-    GET /workflows/{localWorkflowId}/exchanges/{localExchangeId}/request
-    Spec: 3.6.5 Get Current Exchange VPR
-    https://www.w3.org/TR/vcalm/#get-current-exchange-vpr
-    """
-    workflow, exchange = await load_exchange(request)
-    async with lock_for(workflow["id"], exchange["id"]):
-        workflow, exchange = await load_exchange(request)
-        vpr = None
-        if exchange["state"] in ("pending", "active") and not expired(exchange):
-            step = current_step(workflow, exchange)
-            vpr = served_request(step, exchange)
-            # the challenge and key made for the request are kept
-            await save_exchange(request, exchange)
-    return json_response({"verifiablePresentationRequest": vpr or {}})
 
 
 # Steps
@@ -367,43 +213,6 @@ def served_request(step: dict, exchange: dict) -> dict | None:
     return vpr
 
 
-# 3.6.6 Participate in an Exchange
-
-
-@handler
-async def participate(request: web.Request) -> web.Response:
-    """Participate in an exchange.
-
-    POST /workflows/{localWorkflowId}/exchanges/{localExchangeId}
-    Spec: 3.6.6 Participate in an Exchange
-    https://www.w3.org/TR/vcalm/#participate-in-an-exchange
-    """
-    body = await http.read_json(request, allow_empty=True)
-    # "Custom properties and values might also be included, but are expected
-    # to trigger errors in implementations that do not recognize them."
-    http.only_keys(body, CLIENT_MESSAGE_KEYS, "the message")
-    if "referenceId" in body and not isinstance(body["referenceId"], str):
-        raise BadRequest("referenceId is not a string")
-    workflow, exchange = await load_exchange(request)
-    async with lock_for(workflow["id"], exchange["id"]):
-        workflow, exchange = await load_exchange(request)
-        if exchange["state"] in ("complete", "invalid"):
-            raise BadRequest(f"the exchange is {exchange['state']}")
-        if expired(exchange):
-            exchange["state"] = "invalid"
-            await save_exchange(request, exchange)
-            raise BadRequest("the exchange has expired")
-        try:
-            message = await take_message(request, workflow, exchange, body)
-        except BadRequest as error:
-            # lastError: the problem with the message the exchange refused
-            exchange["lastError"] = error.problem()
-            await save_exchange(request, exchange)
-            raise
-        await save_exchange(request, exchange)
-    return json_response(message)
-
-
 async def take_message(request, workflow: dict, exchange: dict, body: dict) -> dict:
     """Act on a client message; the message the service sends back."""
     if exchange["state"] == "pending":
@@ -450,7 +259,7 @@ async def complete_step(request, workflow: dict, exchange: dict, step: dict) -> 
     message: dict = {}
     for _ in range(len(workflow["steps"])):
         await run_outputs(request, workflow, exchange, step, message)
-        notify(request, step, exchange)
+        callbacks.notify(request, step, exchange)
         exchange["sequence"] += 1
         if "nextStep" not in step:
             exchange["state"] = "complete"
@@ -633,80 +442,6 @@ def check_schema(schema, document: dict, name: str) -> None:
 
 def verifier_status_checker(request):
     """The verifier's credentialStatus check."""
-    from .verifier import status_checker
+    from ..services.verifier import status_checker
 
     return status_checker(request)
-
-
-# 3.6.8 Exchange Step Callbacks
-
-
-def notify(request: web.Request, step: dict, exchange: dict) -> None:
-    """Send the step's callback without waiting for it.
-
-    3.6.8: "A workflow service is expected to make callbacks in a way that
-    does not block the exchange".
-    """
-    url = (step.get("callback") or {}).get("url")
-    if not url:
-        return
-    data = {
-        "event": {
-            "data": {
-                # exchangeId: "A URL to the exchange state"
-                "exchangeId": exchange_url(
-                    request, exchange["workflowId"], exchange["id"]
-                )
-            }
-        }
-    }
-    task = asyncio.get_running_loop().create_task(send_callback(url, data))
-    _CALLBACKS.add(task)
-    task.add_done_callback(_CALLBACKS.discard)
-
-
-async def send_callback(url: str, data: dict) -> None:
-    """POST callback data; failures are logged, never raised."""
-    try:
-        async with aiohttp.ClientSession(timeout=CALLBACK_TIMEOUT) as session:
-            async with session.post(url, json=data) as response:
-                if response.status >= 400:
-                    LOGGER.warning("callback %s answered %s", url, response.status)
-    except (aiohttp.ClientError, asyncio.TimeoutError) as error:
-        LOGGER.warning("callback %s failed: %s", url, error)
-
-
-# 3.7.5 inviteRequest Interaction Protocol
-
-
-@handler
-async def invite_request_response(request: web.Request) -> web.Response:
-    """Receive the response to an invite request.
-
-    POST /workflows/{localWorkflowId}/exchanges/{localExchangeId}/invite-request/response
-    Spec: 3.7.5 inviteRequest Interaction Protocol
-    https://www.w3.org/TR/vcalm/#inviterequest-interaction-protocol
-
-    The InviteResponse is kept in the exchange as
-    ``variables.results.<step>.inviteRequest.inviteResponse`` (ExchangeStepResults).
-    """
-    body = await http.read_json(request)
-    http.only_keys(body, INVITE_RESPONSE_KEYS, "the invite response")
-    if not is_url(body.get("url")):
-        raise BadRequest("url is not a URL")
-    for name in ("purpose", "referenceId"):
-        if name in body and not isinstance(body[name], str):
-            raise BadRequest(f"{name} is not a string")
-    workflow, exchange = await load_exchange(request)
-    async with lock_for(workflow["id"], exchange["id"]):
-        workflow, exchange = await load_exchange(request)
-        if exchange["state"] in ("complete", "invalid") or expired(exchange):
-            raise BadRequest("the exchange is no longer open")
-        results = exchange["variables"].setdefault("results", {})
-        results.setdefault(exchange["step"], {})["inviteRequest"] = {
-            "inviteResponse": body
-        }
-        exchange["state"] = "active"
-        exchange["sequence"] += 1
-        await save_exchange(request, exchange)
-    return json_response({})

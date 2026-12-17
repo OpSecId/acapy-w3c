@@ -13,7 +13,7 @@ credentials a QueryByExample asks for.
 
 import re
 
-from ...vc_data_model.v2_0.validation import as_list, is_url
+from ....vc_data_model.v2_0.validation import as_list, is_url
 
 DID_AUTHENTICATION = "DIDAuthentication"
 QUERY_BY_EXAMPLE = "QueryByExample"

@@ -32,7 +32,8 @@ from aiohttp import web
 from aries_askar import Key, KeyAlg
 
 from ..specs.did_resolution.v1_0.methods import key as did_key_method
-from ..specs.vcalm.v1_0 import http, oauth2
+from ..specs.vcalm.v1_0 import http
+from ..specs.vcalm.v1_0.auth import oauth2
 
 SESSIONS = "dashboard-session"
 COOKIE = "dashboard_session"

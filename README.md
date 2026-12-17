@@ -166,13 +166,15 @@ acapy_w3c/
                             falcon.py, sqisign.py (3.3-3.6),
                             selective_disclosure.py (3.7)
     vc_forgery_defense/v1_0/        models.py, algorithms.py (5.1-5.3)
-    vcalm/v1_0/             routes.py, http.py (2.4), oauth2.py (2.4),
-                            issuer.py (3.2), verifier.py (3.3),
-                            presentation_request.py (3.4),
-                            holder.py (3.5), workflows.py,
-                            workflow_config.py, templates.py,
-                            encryption.py (3.6), coordinator.py (3.7),
+    vcalm/v1_0/             routes.py, http.py (2.4), instances.py (2.3)
+      auth/                 oauth2.py (2.4)
+      services/             issuer.py (3.2), verifier.py (3.3),
+                            holder.py (3.5), workflow.py (3.6),
                             status.py (appendix E)
+      workflows/            exchanges.py, config.py, templates.py,
+                            encryption.py (3.6), callbacks.py (3.6.8),
+                            interactions.py (3.7),
+                            presentation_request.py (3.4)
   tests/                    plugin-level tests
 docker/                     Dockerfile and default ACA-Py config
 ```

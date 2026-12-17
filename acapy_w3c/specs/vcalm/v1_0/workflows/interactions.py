@@ -1,7 +1,6 @@
-"""The coordinator: interaction URLs, and the callbacks it receives.
+"""Interaction URLs.
 
-Spec: VCALM v1.0, 3.7 Initiating Interactions and 3.6.8 Exchange Step
-Callbacks
+Spec: VCALM v1.0, 3.7 Initiating Interactions
 https://www.w3.org/TR/vcalm/#initiating-interactions
 
 An interaction URL is made for an exchange of this server's workflow
@@ -19,12 +18,12 @@ from urllib.parse import unquote, urlsplit
 
 from aiohttp import web
 
-from ...vc_data_model.v2_0.validation import is_url
-from . import http, workflows
-from .http import JSON, BadRequest, handler, json_response
+from ....vc_data_model.v2_0.validation import is_url
+from .. import http
+from ..http import JSON, BadRequest, handler, json_response
+from . import exchanges
 
 INTERACTIONS = "interaction"
-CALLBACKS = "callback"
 # 3.7.1: "contain an iuv query parameter encoding the interaction URL version
 # number, which MUST be 1 when using this version of this API"
 IUV = "1"
@@ -53,7 +52,7 @@ def local_exchange(request: web.Request, url) -> tuple[str, str] | None:
     """The workflow and exchange ids of an exchange URL of this server."""
     if not is_url(url):
         return None
-    prefix = workflows.workflows_url(request) + "/"
+    prefix = exchanges.workflows_url(request) + "/"
     if not url.startswith(prefix):
         return None
     parts = urlsplit(url).path.split("/")
@@ -77,7 +76,7 @@ async def create_interaction(request: web.Request) -> web.Response:
     store = http.store(request)
     workflow_id, exchange_id = ids
     found = await store.get(
-        workflows.EXCHANGES, workflows.exchange_key(workflow_id, exchange_id)
+        exchanges.EXCHANGES, exchanges.exchange_key(workflow_id, exchange_id)
     )
     if found is None:
         raise BadRequest("exchange not found", status=404, title="Not Found")
@@ -140,31 +139,5 @@ async def get_interaction(request: web.Request) -> web.Response:
 
 def protocols_of(request: web.Request, record: dict) -> dict:
     """The protocols response of an interaction (its exchange's protocols)."""
-    url = workflows.exchange_url(request, record["workflowId"], record["exchangeId"])
-    return {"protocols": workflows.exchange_protocols(url)}
-
-
-@handler
-async def receive_callback(request: web.Request) -> web.Response:
-    """Receive an exchange step callback.
-
-    POST /callbacks/{localCallbackId}
-    Spec: 3.6.8 Exchange Step Callbacks
-    https://www.w3.org/TR/vcalm/#exchange-step-callbacks
-
-    The data is kept under the callback id, for the coordinator to read.
-    """
-    body = await http.read_json(request)
-    http.only_keys(body, {"event"}, "the callback data")
-    event = body.get("event")
-    data = event.get("data") if isinstance(event, dict) else None
-    # event: "It MUST be an object of the following form: data"; data: "It
-    # MUST be an object of the following form: exchangeId"
-    if not isinstance(data, dict) or not isinstance(data.get("exchangeId"), str):
-        raise BadRequest("the callback has no event.data.exchangeId")
-    callback_id = request.match_info["localCallbackId"]
-    store = http.store(request)
-    record = await store.get(CALLBACKS, callback_id) or {"events": []}
-    record["events"].append(event)
-    await store.put(CALLBACKS, callback_id, record)
-    return json_response({})
+    url = exchanges.exchange_url(request, record["workflowId"], record["exchangeId"])
+    return {"protocols": exchanges.exchange_protocols(url)}

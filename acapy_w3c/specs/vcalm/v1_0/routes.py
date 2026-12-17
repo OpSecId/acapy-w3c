@@ -9,13 +9,16 @@ instance: issuer instances at ``/issuers/{issuerId}``, verifiers at
 instances at ``/statuses/{statusId}`` (VCALM 2.3 Instances: "the
 /credentials/issue endpoint can be provided at the end of a longer URL such
 as /instances/12345/credentials/issue"). The workflow service is at
-``/workflows`` and the coordinator's interaction URLs at ``/interactions``.
+``/workflows`` and the coordinator's interaction URLs at ``/interactions``
+(``workflows/interactions.py``).
 The OAuth 2.0 token endpoint is ``/oauth2/token``.
 """
 
 from aiohttp import web
 
-from . import coordinator, holder, issuer, oauth2, status, verifier, workflows
+from .auth import oauth2
+from .services import holder, issuer, status, verifier, workflow
+from .workflows import callbacks, interactions
 
 ISSUER = "/issuers/{issuerId}"
 VERIFIER = "/verifiers/{verifierId}"
@@ -61,29 +64,29 @@ def register(app: web.Application) -> None:
             ),
             web.delete(HOLDER + "/presentations/{id:.+}", holder.delete_presentation),
             # 3.6 Workflows and Exchanges
-            web.post("/workflows", workflows.create_workflow),
-            web.get(WORKFLOW, workflows.get_workflow, allow_head=False),
-            web.post(WORKFLOW + "/exchanges", workflows.create_exchange),
-            web.get(EXCHANGE, workflows.get_exchange_state, allow_head=False),
-            web.post(EXCHANGE, workflows.participate),
+            web.post("/workflows", workflow.create_workflow),
+            web.get(WORKFLOW, workflow.get_workflow, allow_head=False),
+            web.post(WORKFLOW + "/exchanges", workflow.create_exchange),
+            web.get(EXCHANGE, workflow.get_exchange_state, allow_head=False),
+            web.post(EXCHANGE, workflow.participate),
             web.get(
                 EXCHANGE + "/protocols",
-                workflows.get_exchange_protocols,
+                workflow.get_exchange_protocols,
                 allow_head=False,
             ),
             web.get(
-                EXCHANGE + "/request", workflows.get_current_request, allow_head=False
+                EXCHANGE + "/request", workflow.get_current_request, allow_head=False
             ),
             web.post(
                 EXCHANGE + "/invite-request/response",
-                workflows.invite_request_response,
+                workflow.invite_request_response,
             ),
-            web.post("/callbacks/{localCallbackId}", coordinator.receive_callback),
+            web.post("/callbacks/{localCallbackId}", callbacks.receive_callback),
             # 3.7 Initiating Interactions
-            web.post("/interactions", coordinator.create_interaction),
+            web.post("/interactions", interactions.create_interaction),
             web.get(
                 "/interactions/{interactionId}",
-                coordinator.get_interaction,
+                interactions.get_interaction,
                 allow_head=False,
             ),
             # Appendix E Status

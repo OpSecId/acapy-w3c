@@ -23,22 +23,18 @@ from urllib.parse import quote
 from aiohttp import web
 
 from ..specs.did_resolution.v1_0 import routes as resolution
-from ..specs.vcalm.v1_0 import (
-    coordinator,
-    holder,
-    http,
-    issuer,
-    oauth2,
-    status,
-    verifier,
-    workflows,
-)
+from ..specs.vcalm.v1_0 import http
+from ..specs.vcalm.v1_0.auth import oauth2
 from ..specs.vcalm.v1_0.instances import (
     holder_instances,
     issuer_instances,
     signer_for,
     status_instances,
 )
+from ..specs.vcalm.v1_0.services import holder, issuer, status, verifier
+from ..specs.vcalm.v1_0.services import workflow as workflow_service
+from ..specs.vcalm.v1_0.workflows import exchanges as workflow_exchanges
+from ..specs.vcalm.v1_0.workflows import interactions
 from . import auth, manifest
 
 PAGE_FILE = Path(__file__).parent / "static" / "index.html"
@@ -108,12 +104,14 @@ async def list_workflows(request: web.Request) -> web.Response:
     """GET /workflows: the workflows, newest steps first."""
     store = http.store(request)
     found = []
-    for workflow in await store.find(workflows.WORKFLOWS):
-        exchanges = await store.find(workflows.EXCHANGES, {"workflowId": workflow["id"]})
+    for workflow in await store.find(workflow_exchanges.WORKFLOWS):
+        exchanges = await store.find(
+            workflow_exchanges.EXCHANGES, {"workflowId": workflow["id"]}
+        )
         found.append(
             {
                 "id": workflow["id"],
-                "url": workflows.workflow_url(request, workflow["id"]),
+                "url": workflow_exchanges.workflow_url(request, workflow["id"]),
                 "initialStep": workflow.get("initialStep"),
                 "steps": list(workflow.get("steps", {})),
                 "exchanges": len(exchanges),
@@ -125,15 +123,17 @@ async def list_workflows(request: web.Request) -> web.Response:
 @http.handler
 async def list_exchanges(request: web.Request) -> web.Response:
     """GET /workflows/{id}/exchanges: the workflow's exchanges and their state."""
-    workflow = await workflows.load_workflow(request)
+    workflow = await workflow_exchanges.load_workflow(request)
     exchanges = await http.store(request).find(
-        workflows.EXCHANGES, {"workflowId": workflow["id"]}
+        workflow_exchanges.EXCHANGES, {"workflowId": workflow["id"]}
     )
     return http.json_response(
         [
             {
-                **workflows.exchange_state(exchange),
-                "url": workflows.exchange_url(request, workflow["id"], exchange["id"]),
+                **workflow_exchanges.exchange_state(exchange),
+                "url": workflow_exchanges.exchange_url(
+                    request, workflow["id"], exchange["id"]
+                ),
             }
             for exchange in sorted(exchanges, key=lambda e: e["expires"], reverse=True)
         ]
@@ -142,13 +142,13 @@ async def list_exchanges(request: web.Request) -> web.Response:
 
 async def list_interactions(request: web.Request) -> web.Response:
     """GET /interactions: the interaction URLs, newest first."""
-    found = await http.store(request).find(coordinator.INTERACTIONS)
+    found = await http.store(request).find(interactions.INTERACTIONS)
     return http.json_response(
         [
             {
                 **record,
-                "interactionUrl": coordinator.interaction_url(request, record["id"]),
-                "exchange": workflows.exchange_url(
+                "interactionUrl": interactions.interaction_url(request, record["id"]),
+                "exchange": workflow_exchanges.exchange_url(
                     request, record["workflowId"], record["exchangeId"]
                 ),
             }
@@ -162,11 +162,11 @@ async def list_interactions(request: web.Request) -> web.Response:
 async def interaction_protocols(request: web.Request) -> web.Response:
     """GET /interactions/{id}/protocols: what the interaction URL answers in JSON."""
     record = await http.store(request).get(
-        coordinator.INTERACTIONS, request.match_info["interactionId"]
+        interactions.INTERACTIONS, request.match_info["interactionId"]
     )
     if record is None:
         raise http.BadRequest("interaction not found", status=404, title="Not Found")
-    return http.json_response(coordinator.protocols_of(request, record))
+    return http.json_response(interactions.protocols_of(request, record))
 
 
 async def list_status_lists(request: web.Request) -> web.Response:
@@ -360,24 +360,24 @@ ROUTES = [
     ("GET", "/identifiers/{did:.+}", resolution.resolve_did, "open"),
     # Interactions (3.7)
     ("GET", "/interactions", list_interactions, "read"),
-    ("POST", "/interactions", coordinator.create_interaction, "create"),
-    ("GET", "/interactions/{interactionId}", coordinator.get_interaction, "open"),
+    ("POST", "/interactions", interactions.create_interaction, "create"),
+    ("GET", "/interactions/{interactionId}", interactions.get_interaction, "open"),
     ("GET", "/interactions/{interactionId}/protocols", interaction_protocols, "open"),
     # Workflows and exchanges (3.6)
     ("GET", "/workflows", list_workflows, "read"),
-    ("POST", "/workflows", workflows.create_workflow, "create"),
-    ("GET", WORKFLOW, workflows.get_workflow, "read"),
+    ("POST", "/workflows", workflow_service.create_workflow, "create"),
+    ("GET", WORKFLOW, workflow_service.get_workflow, "read"),
     ("GET", WORKFLOW + "/exchanges", list_exchanges, "read"),
-    ("POST", WORKFLOW + "/exchanges", workflows.create_exchange, "create"),
-    ("GET", EXCHANGE, workflows.get_exchange_state, "read"),
-    ("POST", EXCHANGE, workflows.participate, "open"),
-    ("GET", EXCHANGE + "/vpr", workflows.get_current_request, "open"),
-    ("GET", EXCHANGE + "/request", workflows.get_current_request, "open"),
-    ("GET", EXCHANGE + "/protocols", workflows.get_exchange_protocols, "open"),
+    ("POST", WORKFLOW + "/exchanges", workflow_service.create_exchange, "create"),
+    ("GET", EXCHANGE, workflow_service.get_exchange_state, "read"),
+    ("POST", EXCHANGE, workflow_service.participate, "open"),
+    ("GET", EXCHANGE + "/vpr", workflow_service.get_current_request, "open"),
+    ("GET", EXCHANGE + "/request", workflow_service.get_current_request, "open"),
+    ("GET", EXCHANGE + "/protocols", workflow_service.get_exchange_protocols, "open"),
     (
         "POST",
         EXCHANGE + "/invite-request/response",
-        workflows.invite_request_response,
+        workflow_service.invite_request_response,
         "open",
     ),
     # Credentials (3.2, 3.3, E.3)

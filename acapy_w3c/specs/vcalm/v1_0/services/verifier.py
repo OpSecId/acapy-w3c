@@ -16,10 +16,10 @@ import secrets
 
 from aiohttp import web
 
-from ....common.problems import PROOF_VERIFICATION_ERROR, problem
-from ...vc_data_model.v2_0 import verification
-from . import http
-from .http import BadRequest, handler, json_response
+from .....common.problems import PROOF_VERIFICATION_ERROR, problem
+from ....vc_data_model.v2_0 import verification
+from .. import http
+from ..http import BadRequest, handler, json_response
 
 CHALLENGES = "challenge"
 
@@ -64,8 +64,8 @@ def status_checker(request: web.Request):
     Status lists this server publishes are read from its store; others are
     fetched (public addresses only, unless allow_private_hosts is set).
     """
-    from ...did_resolution.v1_0.methods.webvh_cache import fetch_text
-    from ...vc_bitstring_status_list.v1_0 import algorithms
+    from ....did_resolution.v1_0.methods.webvh_cache import fetch_text
+    from ....vc_bitstring_status_list.v1_0 import algorithms
     from . import status
 
     config = http.config(request)
@@ -181,7 +181,7 @@ async def verify_presentation(request: web.Request) -> web.Response:
 
 async def verify_unsecured(request: web.Request, presentation):
     """Verify the credentials of an unsecured presentation."""
-    from ...vc_data_model.versions import presentation_problems
+    from ....vc_data_model.versions import presentation_problems
 
     malformed = presentation_problems(presentation)
     if malformed:

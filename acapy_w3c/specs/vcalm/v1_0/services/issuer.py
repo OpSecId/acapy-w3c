@@ -9,19 +9,19 @@ from datetime import datetime, timezone
 
 from aiohttp import web
 
-from ....common.problems import ProblemError
-from ...vc_bitstring_status_list.v1_0 import algorithms as status_algorithms
-from ...vc_data_integrity.v1_0.algorithms import (
+from .....common.problems import ProblemError
+from ....vc_bitstring_status_list.v1_0 import algorithms as status_algorithms
+from ....vc_data_integrity.v1_0.algorithms import (
     CRYPTOSUITES,
     add_proof,
     add_proof_set_chain,
     inject_context,
     proof_options,
 )
-from ...vc_data_model import versions
-from . import http
-from .http import BadRequest, handler, json_response
-from .instances import issuer_instances, signer_for
+from ....vc_data_model import versions
+from .. import http
+from ..http import BadRequest, handler, json_response
+from ..instances import issuer_instances, signer_for
 
 CREDENTIALS = "credential"
 

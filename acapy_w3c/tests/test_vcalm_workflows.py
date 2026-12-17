@@ -9,8 +9,9 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from jwcrypto import jwe, jwk
 
-from acapy_w3c.specs.vcalm.v1_0 import encryption, presentation_request, routes
+from acapy_w3c.specs.vcalm.v1_0 import routes
 from acapy_w3c.specs.vcalm.v1_0.instances import DEFAULT_INDEX_ALLOCATOR
+from acapy_w3c.specs.vcalm.v1_0.workflows import encryption, presentation_request
 
 DOMAIN = "https://verifier.example"
 DID_AUTH = {

@@ -46,7 +46,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 
-from . import http
+from .. import http
 
 TOKENS = "oauth2-token"
 DEFAULT_LIFETIME = 3600
