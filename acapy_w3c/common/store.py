@@ -4,6 +4,12 @@ With an Askar profile, records are Askar entries (category, name, JSON
 value, tags) and keys are Askar keys. Without one (unit tests, or a
 non-Askar wallet), the same interface keeps them in memory for the life of
 the process.
+
+For VCALM this is the storage service (VCALM v1.0, 2.2 Services: "A storage
+service is used by each actor in the system to store their own verifiable
+credentials and corresponding data, as needed."). VCALM defines no endpoints
+for it.
+https://www.w3.org/TR/vcalm/#dfn-storage-service
 """
 
 import json
