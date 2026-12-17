@@ -12,7 +12,7 @@ evaluates it (see ``workflows.current_step``).
 
 from jsonschema import Draft202012Validator, SchemaError
 
-from ...vc_data_model.v2_0.validation import is_url
+from ....vc_data_model.v2_0.validation import is_url
 from . import templates
 from .presentation_request import request_problems
 from .templates import TemplateError

@@ -25,11 +25,11 @@ from datetime import datetime, timezone
 
 from aiohttp import web
 
-from ....common.problems import ProblemError
-from ...vc_bitstring_status_list.v1_0 import algorithms
-from . import http
-from .http import BadRequest, handler, json_response
-from .instances import issuer_instances, signer_for, status_instances
+from .....common.problems import ProblemError
+from ....vc_bitstring_status_list.v1_0 import algorithms
+from .. import http
+from ..http import BadRequest, handler, json_response
+from ..instances import issuer_instances, signer_for, status_instances
 
 LISTS = "status-list"
 LIST_CREDENTIALS = "status-list-credential"

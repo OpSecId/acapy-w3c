@@ -14,13 +14,13 @@ import uuid
 
 from aiohttp import web
 
-from ....common.problems import ProblemError
-from ...vc_data_integrity.v1_0.algorithms import CRYPTOSUITES, add_proof
-from ...vc_data_model.v2_0.validation import presentation_problems
-from ...vc_di_eddsa.v1_0.common import Ed25519Signer, did_key
-from . import http
-from .http import BadRequest, handler, json_response
-from .instances import holder_instances
+from .....common.problems import ProblemError
+from ....vc_data_integrity.v1_0.algorithms import CRYPTOSUITES, add_proof
+from ....vc_data_model.v2_0.validation import presentation_problems
+from ....vc_di_eddsa.v1_0.common import Ed25519Signer, did_key
+from .. import http
+from ..http import BadRequest, handler, json_response
+from ..instances import holder_instances
 
 PRESENTATIONS = "presentation"
 DATA_INTEGRITY_PROOF = "DataIntegrityProof"

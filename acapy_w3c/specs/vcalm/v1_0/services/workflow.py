@@ -39,15 +39,17 @@ import aiohttp
 from aiohttp import web
 from jsonschema import Draft202012Validator
 
-from ....common.problems import ProblemError
-from ...vc_data_model.v2_0 import verification
-from ...vc_data_model.v2_0.validation import as_list, is_url
-from . import encryption, http, issuer, templates
-from .http import BadRequest, handler, json_response
-from .instances import issuer_instances, signer_for
-from .presentation_request import request_problems, response_problems
-from .templates import TemplateError
-from .workflow_config import find_template, step_problems, workflow_problems
+from .....common.problems import ProblemError
+from ....vc_data_model.v2_0 import verification
+from ....vc_data_model.v2_0.validation import as_list, is_url
+from .. import http
+from ..http import BadRequest, handler, json_response
+from ..instances import issuer_instances, signer_for
+from ..workflows import encryption, templates
+from ..workflows.config import find_template, step_problems, workflow_problems
+from ..workflows.presentation_request import request_problems, response_problems
+from ..workflows.templates import TemplateError
+from . import issuer
 
 LOGGER = logging.getLogger(__name__)
 

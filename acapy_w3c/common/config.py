@@ -50,7 +50,7 @@ variables as a fallback:
 - ``oauth2``: OAuth 2.0 for the VCALM endpoints: ``required`` (a Bearer
   token is needed on coordinator endpoints), ``clients`` (objects with
   ``client_id``, ``client_secret_sha256`` and ``scopes``) and
-  ``token_lifetime`` in seconds. See ``specs/vcalm/v1_0/oauth2.py``.
+  ``token_lifetime`` in seconds. See ``specs/vcalm/v1_0/auth/oauth2.py``.
 
 Dashboard (a second server, for managing a test suite implementation; see
 ``acapy_w3c/dashboard``):

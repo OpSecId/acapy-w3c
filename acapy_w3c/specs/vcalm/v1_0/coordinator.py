@@ -20,8 +20,9 @@ from urllib.parse import unquote, urlsplit
 from aiohttp import web
 
 from ...vc_data_model.v2_0.validation import is_url
-from . import http, workflows
+from . import http
 from .http import JSON, BadRequest, handler, json_response
+from .services import workflow
 
 INTERACTIONS = "interaction"
 CALLBACKS = "callback"
@@ -53,7 +54,7 @@ def local_exchange(request: web.Request, url) -> tuple[str, str] | None:
     """The workflow and exchange ids of an exchange URL of this server."""
     if not is_url(url):
         return None
-    prefix = workflows.workflows_url(request) + "/"
+    prefix = workflow.workflows_url(request) + "/"
     if not url.startswith(prefix):
         return None
     parts = urlsplit(url).path.split("/")
@@ -77,7 +78,7 @@ async def create_interaction(request: web.Request) -> web.Response:
     store = http.store(request)
     workflow_id, exchange_id = ids
     found = await store.get(
-        workflows.EXCHANGES, workflows.exchange_key(workflow_id, exchange_id)
+        workflow.EXCHANGES, workflow.exchange_key(workflow_id, exchange_id)
     )
     if found is None:
         raise BadRequest("exchange not found", status=404, title="Not Found")
@@ -140,8 +141,8 @@ async def get_interaction(request: web.Request) -> web.Response:
 
 def protocols_of(request: web.Request, record: dict) -> dict:
     """The protocols response of an interaction (its exchange's protocols)."""
-    url = workflows.exchange_url(request, record["workflowId"], record["exchangeId"])
-    return {"protocols": workflows.exchange_protocols(url)}
+    url = workflow.exchange_url(request, record["workflowId"], record["exchangeId"])
+    return {"protocols": workflow.exchange_protocols(url)}
 
 
 @handler
