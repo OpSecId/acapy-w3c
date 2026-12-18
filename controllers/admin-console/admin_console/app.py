@@ -9,9 +9,9 @@ An ACA-Py controller, not a plugin. It serves:
 - the test suites' configuration for the agent (``manifest``).
 
 It keeps an index of the agent's records (``index``), read from the
-agent's admin list endpoints. The agent's VCALM API is called with the
-console's own token; test suites, wallets and verifiers call the agent
-directly. Settings: see ``settings``.
+agent's admin list endpoints. The agent's VCALM API is called as the
+console's root controller or with its own token; test suites, wallets
+and verifiers call the agent directly. Settings: see ``settings``.
 """
 
 import asyncio
@@ -34,6 +34,7 @@ from .index import Index
 from .problems import json_response, problem_response
 from .settings import Settings
 from .storage import Storage
+from .zcap import RootController
 
 LOGGER = logging.getLogger(__name__)
 
@@ -268,4 +269,9 @@ def main() -> None:
         settings.port,
         settings.base_url,
     )
+    if settings.root_seed:
+        LOGGER.info(
+            "root controller %s (set it as the agent's zcap.controller)",
+            RootController(settings.root_seed).did,
+        )
     web.run_app(build_app(settings), host=settings.host, port=settings.port)

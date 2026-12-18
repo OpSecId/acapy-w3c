@@ -4,7 +4,8 @@ The VCALM API is called as any coordinator calls it (VCALM v1.0, 2.2
 Services), with an OAuth 2.0 Bearer token from the plugin's token endpoint
 (client credentials grant, RFC 6749 4.4) when a client is configured. The
 token is kept until shortly before it expires, and fetched again once if
-the agent answers 401.
+the agent answers 401. With ``ROOT_CONTROLLER_SEED`` the console instead
+signs each call to an instance as the root controller (``zcap``).
 
 The admin API gives the list endpoints the index is built from
 (``/w3c/vcalm/*``). With multitenancy, the tenant's token selects the
@@ -19,8 +20,10 @@ import time
 from dataclasses import dataclass
 
 import aiohttp
+from yarl import URL
 
 from .settings import Settings
+from .zcap import RootController
 
 LOGGER = logging.getLogger(__name__)
 
@@ -75,6 +78,7 @@ class Agent:
         self._token: str | None = None
         self._token_expires = 0.0
         self._tenant_token = settings.tenant_token
+        self.root = RootController(settings.root_seed) if settings.root_seed else None
 
     @property
     def tenant(self) -> str:
@@ -150,6 +154,8 @@ class Agent:
             if path_or_url.startswith(("http://", "https://"))
             else self.settings.agent_url + path_or_url
         )
+        if self.root is not None:
+            return await self._invoke(method, url, json_body, accept)
         kwargs = {} if json_body is None else {"json": json_body}
         headers = {"Accept": accept, **await self._token_header()}
         reply = await self._send(method, url, headers, **kwargs)
@@ -157,6 +163,16 @@ class Agent:
             headers.update(await self._token_header(fresh=True))
             reply = await self._send(method, url, headers, **kwargs)
         return reply
+
+    async def _invoke(self, method: str, url: str, json_body, accept: str) -> Reply:
+        """Call as the root controller, invoking the instance's root capability."""
+        body = None if json_body is None else json.dumps(json_body).encode()
+        # Sign the path as aiohttp sends it (yarl normalizes the quoting)
+        public = self.settings.agent_public_url
+        target = public + URL(url).raw_path_qs
+        headers = {"Accept": accept, **self.root.headers(method, target, public, body)}
+        kwargs = {} if body is None else {"data": body}
+        return await self._send(method, url, headers, **kwargs)
 
     async def _admin_headers(self, fresh: bool = False) -> dict:
         headers = {"Accept": "application/json"}
