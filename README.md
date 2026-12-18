@@ -188,7 +188,7 @@ w3c_vc_implementation/
     vc_forgery_defense/v1_0/        models.py, algorithms.py (5.1-5.3)
     vcalm/v1_0/             routes.py, http.py (2.4), instances.py (2.3),
                             openapi/ (OpenAPI document, Swagger UI)
-      auth/                 oauth2.py (2.4)
+      auth/                 middleware.py, oauth2.py, zcap.py (2.4)
       services/             issuer.py (3.2), verifier.py (3.3),
                             holder.py (3.5), workflow.py (3.6),
                             status.py (appendix E)
@@ -394,8 +394,46 @@ endpoints a coordinator or administrator calls need a Bearer token whose
 scope (`read:/path`, `write:/path`) allows the request. Endpoints anyone may
 call stay open: taking part in an exchange, its protocols and request,
 invite responses and status list credentials.
-Without `oauth2.required` every endpoint is open, which suits a deployment
-behind an authorizing proxy. ZCAPs are not supported.
+
+Authorization can also use authorization capabilities (ZCAPs), invoked
+with HTTP signatures as the VCALM test suites' client sends them. Set a
+controller in the `zcap` block, and a request with a `Signature`
+`Authorization` header must invoke a capability for the instance it calls:
+
+```yaml
+w3c-vc-implementation:
+  zcap:
+    required: true
+    controller: did:key:z6Mk...   # controls every instance's root capability
+  issuers:
+    - id: rdfc
+      cryptosuites: [eddsa-rdfc-2022]
+      controller: did:key:z6Mk...  # this instance only (optional)
+```
+
+| Setting | Description |
+|---|---|
+| `zcap.controller` | DID that controls the root capability of every instance without its own `controller` |
+| `zcap.required` | Refuse requests to protected endpoints without a Bearer token or a capability invocation |
+| `controller` on an `issuers`, `holders` or `statuses` entry | DID that controls that instance's root capability |
+
+An instance's root capability is `urn:zcap:root:` followed by its
+percent-encoded URL under `vcalm.public_url`, for example
+`urn:zcap:root:https%3A%2F%2Fvc.example%2Fissuers%2Frdfc`; the workflow
+service's is that of `<public_url>/workflows`. The root controller invokes
+the root capability directly, or delegates capabilities
+(Ed25519Signature2020) that narrow the target, the allowed actions and the
+expiry. A delegated capability travels in the `Capability-Invocation`
+header. The signature covers `(key-id)`, `(created)`, `(expires)`,
+`(request-target)`, `host` and `capability-invocation`, plus
+`content-type` and `digest` when the request has a body. The key must be
+the signer DID's `capabilityInvocation` key, and `host` must be the host of
+`vcalm.public_url`. `GET` is the `read` action and every other method is
+`write`. A bad signature is refused with 401 and a capability that does not
+allow the request with 403.
+
+Without `oauth2.required` or `zcap.required` every endpoint is open, which
+suits a deployment behind an authorizing proxy.
 
 `GET /openapi.json` serves an OpenAPI 3.0 document of the public server,
 and `GET /docs` serves Swagger UI for it; neither needs a token. Each VCALM
@@ -405,7 +443,8 @@ and license), under the instance it belongs to. The OAuth 2.0 endpoints,
 `GET /issuers/{id}` and DID resolution have short descriptions of their
 own. `servers` is `vcalm.public_url`. With OAuth 2.0 clients configured,
 Swagger UI's Authorize button takes a client ID and secret and gets a token
-from `/oauth2/token`. Swagger UI's files come with ACA-Py (its
+from `/oauth2/token`. With a ZCAP controller configured, protected
+operations also list the `zCap` HTTP signature scheme. Swagger UI's files come with ACA-Py (its
 `aiohttp_apispec` dependency); without them `/docs` is not served.
 
 ### JSON-LD

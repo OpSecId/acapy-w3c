@@ -35,6 +35,7 @@ ED25519_2020_V1 = "https://w3id.org/security/suites/ed25519-2020/v1"
 JWS_2020_V1 = "https://w3id.org/security/suites/jws-2020/v1"
 BITSTRING_STATUS_LIST_V1 = "https://www.w3.org/ns/credentials/status/v1"
 CID_V1 = "https://www.w3.org/ns/cid/v1"
+ZCAP_V1 = "https://w3id.org/zcap/v1"
 
 # Context URL -> bundled file in w3c_vc_implementation/common/contexts
 CONTEXT_FILES = {
@@ -50,6 +51,8 @@ CONTEXT_FILES = {
     JWS_2020_V1: "jws-2020-v1.jsonld",
     BITSTRING_STATUS_LIST_V1: "vc-bitstring-status-list-v1.jsonld",
     CID_V1: "cid-v1.jsonld",
+    # Compared with the published context on 2026-12-18
+    ZCAP_V1: "zcap-v1.jsonld",
 }
 
 

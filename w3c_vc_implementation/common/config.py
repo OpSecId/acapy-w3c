@@ -52,6 +52,12 @@ endpoints and DID resolution.
   token is needed on coordinator endpoints), ``clients`` (objects with
   ``client_id``, ``client_secret_sha256`` and ``scopes``) and
   ``token_lifetime`` in seconds. See ``specs/vcalm/v1_0/auth/oauth2.py``.
+- ``zcap``: authorization capabilities for the VCALM endpoints:
+  ``controller`` (the DID that controls each instance's root capability,
+  unless the instance names its own ``controller``) and ``required`` (a
+  capability invocation or an OAuth 2.0 token is needed on coordinator
+  endpoints). An issuer, status or holder instance may name a
+  ``controller``. See ``specs/vcalm/v1_0/auth/zcap.py``.
 
 The user interfaces are ACA-Py controllers outside the plugin
 (``controllers/did-resolver`` and ``controllers/admin-console``), with their
@@ -104,6 +110,7 @@ class Config:
     holders: tuple = ()
     workflow_issuer: str = "rdfc"
     oauth2: dict | None = None
+    zcap: dict | None = None
 
     def __post_init__(self):
         """Fill in the default public URL, and drop a trailing slash."""
@@ -177,6 +184,7 @@ class Config:
             holders=tuple(section.get("holders") or ()),
             workflow_issuer=str(section.get("workflow_issuer") or "rdfc"),
             oauth2=section.get("oauth2") or None,
+            zcap=section.get("zcap") or None,
         )
 
 
