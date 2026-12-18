@@ -125,6 +125,11 @@ They talk to the agent over HTTP and import nothing from the plugin.
   shows the result. `GET /{did}` with `Accept: application/did-resolution`
   is a shortcut for the same request. Run it beside the agent with
   `AGENT_URL` set to the agent's acapy_w3c public server.
+- [`controllers/admin-console`](controllers/admin-console/README.md): a VCALM
+  coordinator. It serves the console page, interaction URLs and callback
+  URLs, keeps an index of the agent's records from the admin list endpoints
+  (`/w3c/vcalm/*`), and acts on the agent's VCALM API with its own token.
+  Test suites, wallets and verifiers call the agent directly.
 
 ## Design
 

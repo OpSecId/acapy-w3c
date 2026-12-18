@@ -1,0 +1,73 @@
+# Admin console
+
+An admin console for an [acapy_w3c](../../README.md) agent. It is an ACA-Py
+controller, not a plugin: a separate app that talks to the agent over HTTP.
+
+The console is a [VCALM](https://www.w3.org/TR/vcalm/) coordinator. It serves:
+
+- the console page, behind did:key sign-in;
+- interaction URLs (`/interactions/{id}?iuv=1`, VCALM 3.7) and callback URLs
+  (`/callbacks/{id}`, VCALM 3.6.8);
+- the W3C test suites' configuration for the agent (the Implementation tab).
+
+Test suites, holder wallets and verifiers call the agent's public server
+directly. The console calls the agent's VCALM API with its own OAuth 2.0
+token, and keeps an index of the agent's records in a SQLite file, read from
+the agent's admin list endpoints (`/w3c/vcalm/*`).
+
+## Settings
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `AGENT_URL` | The agent's public server (the acapy_w3c port), as the console reaches it | required |
+| `AGENT_PUBLIC_URL` | The same server's URL as the agent writes it into records (its `base_url`) | `AGENT_URL` |
+| `AGENT_ADMIN_URL` | The agent's ACA-Py admin API | required |
+| `AGENT_ADMIN_API_KEY` | The admin API key, if the agent has one | none |
+| `AGENT_TENANT_TOKEN` | With multitenancy, a tenant's token: the console indexes that tenant's wallet | none |
+| `AGENT_WALLET_ID`, `AGENT_WALLET_KEY` | With multitenancy, a tenant wallet to ask a token for | none |
+| `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | An OAuth 2.0 client of the plugin's token endpoint | none (no token sent) |
+| `BASE_URL` | The console's public URL, used in interaction URLs | `http://localhost:<PORT>` |
+| `HOST`, `PORT` | Where the console listens | `0.0.0.0`, `8000` |
+| `CONSOLE_TITLE`, `CONSOLE_TAGLINE` | Name and line shown on the page | `VCALM Admin Console`, `Coordinate a VCALM implementation` |
+| `CONSOLE_ACCENT` | Brand color, `#rrggbb` | the page's blue |
+| `CONSOLE_GRANTS` | JSON object from a did:key to the scopes it may add, `create` and `manage` | `{}` |
+| `CONSOLE_ISSUER`, `CONSOLE_VERIFIER`, `CONSOLE_HOLDER`, `CONSOLE_STATUS` | The agent's instances the page works with | `status`, `default`, `default`, `default` |
+| `CONSOLE_IMPLEMENTATION` | The implementation's name in test-suite configurations | `acapy-w3c` |
+| `CONSOLE_DB` | The SQLite file | `admin-console.db` |
+| `CONSOLE_SYNC_SECONDS` | Seconds between index syncs; `0` turns the sync off | `60` |
+
+## Sign-in
+
+Signing in with a did:key gives read access. To add `create` or `manage`,
+ask for a challenge on the page, sign it with the DID's key and paste the
+signature. `CONSOLE_GRANTS` must grant the DID those scopes. To make a key
+and sign:
+
+```sh
+uv run python -m admin_console.sign new KEYFILE   # prints the DID
+uv run python -m admin_console.sign KEYFILE        # paste the challenge, Ctrl-D
+```
+
+## Run
+
+```sh
+uv sync
+AGENT_URL=http://localhost:8080 AGENT_ADMIN_URL=http://localhost:8031 \
+  AGENT_ADMIN_API_KEY=... uv run admin-console
+```
+
+With Docker:
+
+```sh
+docker build -t admin-console .
+docker run -p 8000:8000 -e AGENT_URL=http://agent:8080 \
+  -e AGENT_ADMIN_URL=http://agent:8031 -e CONSOLE_DB=/data/console.db \
+  -v console-data:/data admin-console
+```
+
+## Test
+
+```sh
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+```
