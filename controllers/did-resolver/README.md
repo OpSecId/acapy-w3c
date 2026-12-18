@@ -1,6 +1,6 @@
 # DID resolver
 
-A DID resolver page for an acapy_w3c agent. It is an ACA-Py controller: a
+A DID resolver page for a w3c-vc-implementation agent. It is an ACA-Py controller: a
 separate app that talks to the agent over HTTP and imports nothing from the
 plugin.
 
@@ -21,7 +21,7 @@ Environment variables:
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `AGENT_URL` | Base URL of the agent's acapy_w3c public server, for example `http://localhost:8080` | required |
+| `AGENT_URL` | Base URL of the agent's public server (its `vcalm.port`), for example `http://localhost:8080` | required |
 | `HOST`, `PORT` | Where the app listens | `0.0.0.0`, `8000` |
 | `RESOLVER_TITLE` | Name shown on the page and in the tab | `DID Resolver` |
 | `RESOLVER_TAGLINE` | Line under the name | `Resolve a DID and inspect the result` |

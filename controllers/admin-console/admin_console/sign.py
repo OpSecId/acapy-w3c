@@ -15,7 +15,7 @@ The DID of a key file::
     python -m admin_console.sign did KEYFILE
 
 A key file holds the 32-byte Ed25519 secret, so key files made by the
-acapy_w3c dashboard's CLI work here too.
+plugin's former dashboard CLI work here too.
 """
 
 import os

@@ -1,5 +1,5 @@
 [project]
-name = "acapy-w3c"
+name = "w3c-vc-implementation"
 version = "0.1.0"
 description = "ACA-Py plugin implementing W3C specifications, starting with DID Resolution."
 readme = "README.md"
@@ -35,7 +35,7 @@ requires = ["uv_build>=0.9.3,<0.10"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "acapy_w3c"
+module-name = "w3c_vc_implementation"
 module-root = ""
 
 [tool.ruff]
@@ -65,8 +65,8 @@ ignore = [
 "**/tests/*" = ["D", "E501"]
 
 [tool.pytest.ini_options]
-testpaths = ["acapy_w3c"]
-addopts = "-p no:warnings --quiet --cov=acapy_w3c --cov-report=term"
+testpaths = ["w3c_vc_implementation"]
+addopts = "-p no:warnings --quiet --cov=w3c_vc_implementation --cov-report=term"
 asyncio_mode = "auto"
 
 [tool.coverage.run]

@@ -1,4 +1,4 @@
-label: acapy-w3c
+label: w3c-vc-implementation
 
 admin: [0.0.0.0, 3001]
 admin-insecure-mode: false
@@ -15,12 +15,12 @@ wallet-type: askar
 auto-provision: true
 
 plugin:
-  - acapy_w3c
+  - w3c_vc_implementation
 
 # Public server for the W3C endpoints, for example
 # GET http://localhost:8080/1.0/identifiers/{did}
 plugin-config-value:
-  - acapy_w3c.host=0.0.0.0
-  - acapy_w3c.port=8080
+  - w3c-vc-implementation.vcalm.host=0.0.0.0
+  - w3c-vc-implementation.vcalm.port=8080
 
 log-level: info

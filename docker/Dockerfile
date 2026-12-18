@@ -1,4 +1,4 @@
-# Build from the repo root: docker build -f docker/Dockerfile -t acapy-w3c .
+# Build from the repo root: docker build -f docker/Dockerfile -t w3c-vc-implementation .
 FROM python:3.13-slim-bookworm
 
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /uvx /bin/
@@ -11,7 +11,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --locked --no-dev --extra aca-py --no-install-project
 
-COPY acapy_w3c/ acapy_w3c/
+COPY w3c_vc_implementation/ w3c_vc_implementation/
 RUN uv sync --locked --no-dev --extra aca-py
 
 COPY docker/*.yml ./

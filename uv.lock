@@ -57,58 +57,6 @@ wheels = [
 ]
 
 [[package]]
-name = "acapy-w3c"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "base58" },
-    { name = "cbor2" },
-    { name = "did-webvh" },
-    { name = "jsonata-python" },
-    { name = "jsonschema" },
-    { name = "jwcrypto" },
-    { name = "pydantic" },
-    { name = "pyld" },
-    { name = "rfc8785" },
-]
-
-[package.optional-dependencies]
-aca-py = [
-    { name = "acapy-agent" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "acapy-agent", marker = "extra == 'aca-py'", specifier = "~=1.8.0" },
-    { name = "base58", specifier = ">=2.1.1" },
-    { name = "cbor2", specifier = ">=5.6" },
-    { name = "did-webvh", specifier = "~=1.0.1" },
-    { name = "jsonata-python", specifier = ">=0.6" },
-    { name = "jsonschema", specifier = ">=4.23" },
-    { name = "jwcrypto", specifier = ">=1.5" },
-    { name = "pydantic", specifier = ">=2.11,<3" },
-    { name = "pyld", specifier = ">=3.3.0" },
-    { name = "rfc8785", specifier = ">=0.1.4" },
-]
-provides-extras = ["aca-py"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=8.4" },
-    { name = "pytest-asyncio", specifier = ">=1.0" },
-    { name = "pytest-cov", specifier = ">=6.0" },
-    { name = "ruff", specifier = ">=0.14" },
-]
-
-[[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2484,6 +2432,58 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e9/7d/a8e91b157787b4ed4b498a7ed09d18baa8fc4e6b1828662db188b7f3276e/uuid_utils-1.2.0-cp315-cp315t-win32.whl", hash = "sha256:c52cfc3388069a6dc787d9100815d298a9d8be8c37835e4d039af5e3cc048409", size = 174033, upload-time = "2026-10-26T11:08:34.49Z" },
     { url = "https://files.pythonhosted.org/packages/31/a0/35786696cf1abb7fdb2711e2421bdf650b075eee1a971040d62148a0f0a2/uuid_utils-1.2.0-cp315-cp315t-win_amd64.whl", hash = "sha256:0ccace291105dadedb78bba2383ff49ee51138473507eda3ec274fb654451916", size = 179593, upload-time = "2026-10-26T11:08:35.896Z" },
     { url = "https://files.pythonhosted.org/packages/65/d4/e3f6ab681754dd0181c61193b8f94c77e0b798a0d181feccb928a5a43155/uuid_utils-1.2.0-cp315-cp315t-win_arm64.whl", hash = "sha256:ef4b07203bff2511deba54e36589141aed99a7a4831d7f73a3e357dade624bd3", size = 177283, upload-time = "2026-10-26T11:08:37.128Z" },
+]
+
+[[package]]
+name = "w3c-vc-implementation"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "base58" },
+    { name = "cbor2" },
+    { name = "did-webvh" },
+    { name = "jsonata-python" },
+    { name = "jsonschema" },
+    { name = "jwcrypto" },
+    { name = "pydantic" },
+    { name = "pyld" },
+    { name = "rfc8785" },
+]
+
+[package.optional-dependencies]
+aca-py = [
+    { name = "acapy-agent" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "acapy-agent", marker = "extra == 'aca-py'", specifier = "~=1.8.0" },
+    { name = "base58", specifier = ">=2.1.1" },
+    { name = "cbor2", specifier = ">=5.6" },
+    { name = "did-webvh", specifier = "~=1.0.1" },
+    { name = "jsonata-python", specifier = ">=0.6" },
+    { name = "jsonschema", specifier = ">=4.23" },
+    { name = "jwcrypto", specifier = ">=1.5" },
+    { name = "pydantic", specifier = ">=2.11,<3" },
+    { name = "pyld", specifier = ">=3.3.0" },
+    { name = "rfc8785", specifier = ">=0.1.4" },
+]
+provides-extras = ["aca-py"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8.4" },
+    { name = "pytest-asyncio", specifier = ">=1.0" },
+    { name = "pytest-cov", specifier = ">=6.0" },
+    { name = "ruff", specifier = ">=0.14" },
 ]
 
 [[package]]

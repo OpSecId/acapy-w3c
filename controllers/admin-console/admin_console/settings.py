@@ -2,10 +2,10 @@
 
 The agent:
 
-- ``AGENT_URL``: base URL of the agent's public server (the acapy_w3c
-  port), as the console reaches it. Required.
+- ``AGENT_URL``: base URL of the agent's public server (its
+  ``vcalm.port``), as the console reaches it. Required.
 - ``AGENT_PUBLIC_URL``: the same server's URL as the agent writes it into
-  records (its ``base_url``), when it differs from ``AGENT_URL``, for
+  records (its ``vcalm.base_url``), when it differs from ``AGENT_URL``, for
   example behind a reverse proxy. Default ``AGENT_URL``.
 - ``AGENT_ADMIN_URL``: base URL of the agent's ACA-Py admin API. Required.
 - ``AGENT_ADMIN_API_KEY``: the admin API key, if the agent has one.
@@ -30,7 +30,7 @@ The console:
   ``status``, ``default``, ``default``, ``default``.
 - ``CONSOLE_IMPLEMENTATION``: the implementation's name in test-suite
   configurations. Default ``CONSOLE_TITLE`` when that is set, else
-  ``acapy-w3c``.
+  ``w3c-vc-implementation``.
 - ``CONSOLE_DB``: path of the SQLite file. Default ``admin-console.db``.
 - ``CONSOLE_SYNC_SECONDS``: seconds between index syncs. Default ``60``.
 """
@@ -73,7 +73,7 @@ class Settings:
     verifier: str = "default"
     holder: str = "default"
     status: str = "default"
-    implementation: str = "acapy-w3c"
+    implementation: str = "w3c-vc-implementation"
     db_path: str = "admin-console.db"
     sync_seconds: float = 60.0
 
@@ -124,7 +124,7 @@ class Settings:
             status=env.get("CONSOLE_STATUS") or "default",
             implementation=env.get("CONSOLE_IMPLEMENTATION")
             or env.get("CONSOLE_TITLE")
-            or "acapy-w3c",
+            or "w3c-vc-implementation",
             db_path=env.get("CONSOLE_DB") or "admin-console.db",
             sync_seconds=float(env.get("CONSOLE_SYNC_SECONDS", "60")),
         )
