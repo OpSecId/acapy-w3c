@@ -19,9 +19,9 @@ from ....vc_data_integrity.v1_0.algorithms import (
     proof_options,
 )
 from ....vc_data_model import versions
-from .. import http
+from .. import http, instances
 from ..http import BadRequest, handler, json_response
-from ..instances import issuer_instances, signer_for
+from ..instances import signer_for
 
 CREDENTIALS = "credential"
 
@@ -29,10 +29,9 @@ CREDENTIALS = "credential"
 ISSUE_OPTIONS = {"credentialId", "mandatoryPointers"}
 
 
-def instance_of(request: web.Request):
+async def instance_of(request: web.Request):
     """The issuer instance named in the path; 404 if there is none."""
-    instances = issuer_instances(http.config(request).issuers)
-    instance = instances.get(request.match_info["issuerId"])
+    instance = await instances.issuer(http.store(request), request.match_info["issuerId"])
     if instance is None:
         raise BadRequest("no such issuer instance", status=404, title="Not Found")
     return instance
@@ -81,7 +80,7 @@ async def issue(
 
     Shared by the endpoint and by workflow steps that issue credentials.
     """
-    instance = instance or instance_of(request)
+    instance = instance or await instance_of(request)
     store = http.store(request)
     did, _ = await signer_for(store, instance)
 
@@ -217,7 +216,7 @@ async def issue_credential(request: web.Request) -> web.Response:
     Spec: 3.2.1 Issue Credential
     https://www.w3.org/TR/vcalm/#issue-credential
     """
-    instance = instance_of(request)
+    instance = await instance_of(request)
     body = await http.read_json(request)
     http.only_keys(body, {"credential", "options"}, "the request body")
     if "credential" not in body:
@@ -238,7 +237,7 @@ async def get_credential(request: web.Request) -> web.Response:
     Spec: 3.2.2 Get a Specific Credential
     https://www.w3.org/TR/vcalm/#get-a-specific-credential
     """
-    instance = instance_of(request)
+    instance = await instance_of(request)
     record = await http.store(request).get(CREDENTIALS, request.match_info["id"])
     if record is None or record.get("issuer") != instance.id:
         raise BadRequest("credential not found", status=404, title="Not Found")
@@ -253,7 +252,7 @@ async def delete_credential(request: web.Request) -> web.Response:
     Spec: 3.2.3 Delete a Specific Credential
     https://www.w3.org/TR/vcalm/#delete-a-specific-credential
     """
-    instance = instance_of(request)
+    instance = await instance_of(request)
     store = http.store(request)
     record = await store.get(CREDENTIALS, request.match_info["id"])
     if record is None or record.get("issuer") != instance.id:
@@ -271,7 +270,7 @@ async def describe_issuer(request: web.Request) -> web.Response:
     VCALM 2.3: "Administration endpoints for configuring instances could be
     provided by implementations".
     """
-    instance = instance_of(request)
+    instance = await instance_of(request)
     did, signer = await signer_for(http.store(request), instance)
     return json_response(
         {

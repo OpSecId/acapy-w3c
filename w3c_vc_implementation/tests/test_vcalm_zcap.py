@@ -12,6 +12,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from aries_askar import Key, KeyAlg
+from vcalm_instances import provision
 
 from w3c_vc_implementation.common import jsonld, multikey
 from w3c_vc_implementation.common.config import Config
@@ -138,7 +139,7 @@ def suite():
     return Party()
 
 
-async def client_for(controller: str, **config) -> TestClient:
+async def client_for(controller: str, entries=None, **config) -> TestClient:
     app = web.Application()
     app[CONFIG_KEY] = Config(
         host="127.0.0.1",
@@ -148,6 +149,7 @@ async def client_for(controller: str, **config) -> TestClient:
         **config,
     )
     routes.register(app)
+    await provision(app, entries)
     client = TestClient(TestServer(app))
     await client.start_server()
     return client
@@ -291,10 +293,8 @@ async def test_signature_checks(client, root):
 
 
 async def test_instance_controller(root, suite):
-    issuers = (
-        {"id": "rdfc", "cryptosuites": ["eddsa-rdfc-2022"], "controller": suite.did},
-    )
-    client = await client_for(root.did, issuers=issuers)
+    entries = [{"type": "issuer", "id": "rdfc", "controller": suite.did}]
+    client = await client_for(root.did, entries)
     try:
         response = await call(
             client, "GET", "/issuers/rdfc", root, root_id("/issuers/rdfc")

@@ -18,9 +18,8 @@ from .....common.problems import ProblemError
 from ....vc_data_integrity.v1_0.algorithms import CRYPTOSUITES, add_proof
 from ....vc_data_model.v2_0.validation import presentation_problems
 from ....vc_di_eddsa.v1_0.algorithms import Ed25519Signer, did_key
-from .. import http
+from .. import http, instances
 from ..http import BadRequest, handler, json_response
-from ..instances import holder_instances
 
 PRESENTATIONS = "presentation"
 DATA_INTEGRITY_PROOF = "DataIntegrityProof"
@@ -37,10 +36,10 @@ CREATE_OPTIONS = {
 }
 
 
-def instance_of(request: web.Request) -> str:
+async def instance_of(request: web.Request) -> str:
     """The holder instance id named in the path; 404 if there is none."""
     holder_id = request.match_info["holderId"]
-    if holder_id not in holder_instances(http.config(request).holders):
+    if await instances.find(http.store(request), "holder", holder_id) is None:
         raise BadRequest("no such holder instance", status=404, title="Not Found")
     return holder_id
 
@@ -88,7 +87,7 @@ async def create_presentation(request: web.Request) -> web.Response:
     Spec: 3.5.2 Create Presentation
     https://www.w3.org/TR/vcalm/#create-presentation
     """
-    holder_id = instance_of(request)
+    holder_id = await instance_of(request)
     body = await http.read_json(request)
     http.only_keys(body, {"presentation", "options"}, "the request body")
     presentation = body.get("presentation")
@@ -136,7 +135,7 @@ async def get_presentations(request: web.Request) -> web.Response:
     Spec: 3.5.3 Get Presentations
     https://www.w3.org/TR/vcalm/#get-presentations
     """
-    holder_id = instance_of(request)
+    holder_id = await instance_of(request)
     records = await http.store(request).find(PRESENTATIONS, {"holder": holder_id})
     # "Each item in the array MUST be an object" (a presentation)
     return json_response([record["verifiablePresentation"] for record in records])
@@ -144,7 +143,7 @@ async def get_presentations(request: web.Request) -> web.Response:
 
 async def find_presentation(request: web.Request) -> dict:
     """The stored presentation named in the path; 404 if there is none."""
-    holder_id = instance_of(request)
+    holder_id = await instance_of(request)
     record = await http.store(request).get(PRESENTATIONS, request.match_info["id"])
     if record is None or record.get("holder") != holder_id:
         raise BadRequest("presentation not found", status=404, title="Not Found")
@@ -188,7 +187,7 @@ async def derive_credential(request: web.Request) -> web.Response:
     Deriving needs a selective disclosure cryptosuite; this service has none
     (eddsa-rdfc-2022 and eddsa-jcs-2022 only), so every request is refused.
     """
-    instance_of(request)
+    await instance_of(request)
     body = await http.read_json(request)
     http.only_keys(body, {"verifiableCredential", "options"}, "the request body")
     http.options_of(body, {"selectivePointers"})

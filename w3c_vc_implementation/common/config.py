@@ -32,22 +32,6 @@ endpoints and DID resolution.
 - ``allow_private_hosts`` or ``ACAPY_W3C_ALLOW_PRIVATE_HOSTS``: also fetch
   DID files from loopback, private and other non-public addresses (``true``
   or ``false``). Default false; for local testing only.
-- ``issuers``: VCALM issuer instances, a list of objects with ``id`` and
-  ``cryptosuites`` (for example ``[{"id": "rdfc", "cryptosuites":
-  ["eddsa-rdfc-2022"]}]``). Default: ``rdfc``, ``jcs`` and ``multi`` (both
-  cryptosuites, two proofs per credential), ``ed25519-2020``
-  (Ed25519Signature2020) and ``status`` (eddsa-rdfc-2022, with a revocation
-  BitstringStatusListEntry). An instance with ``status:
-  {"service": <status instance id>, "statusPurposes": [...]}`` adds one
-  status entry per purpose; ``status.indexAllocator`` names the
-  index-allocation context of those entries (VCALM E.1).
-- ``statuses``: VCALM status instances, a list of objects with ``id`` and
-  ``issuer`` (the issuer instance whose key signs the status list
-  credentials). Default: ``default``, signed by ``status``.
-- ``holders``: VCALM holder instances, a list of objects with ``id``.
-  Default: ``default``.
-- ``workflow_issuer``: the issuer instance that VCALM workflows issue
-  credentials with. Default ``rdfc``.
 - ``oauth2``: OAuth 2.0 for the VCALM endpoints: ``required`` (a Bearer
   token is needed on coordinator endpoints), ``clients`` (objects with
   ``client_id``, ``client_secret_sha256`` and ``scopes``) and
@@ -56,8 +40,13 @@ endpoints and DID resolution.
   ``controller`` (the DID that controls each instance's root capability,
   unless the instance names its own ``controller``) and ``required`` (a
   capability invocation or an OAuth 2.0 token is needed on coordinator
-  endpoints). An issuer, status or holder instance may name a
-  ``controller``. See ``specs/vcalm/v1_0/auth/zcap.py``.
+  endpoints). An instance may name its own ``controller``. See
+  ``specs/vcalm/v1_0/auth/zcap.py``.
+
+VCALM instances are not configured here: they are created with the admin
+API and kept in the wallet (``specs/vcalm/v1_0/instances.py``). The former
+``issuers``, ``statuses``, ``holders`` and ``workflow_issuer`` settings are
+ignored, with a warning.
 
 The user interfaces are ACA-Py controllers outside the plugin
 (``controllers/did-resolver`` and ``controllers/admin-console``), with their
@@ -68,10 +57,13 @@ it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
 Resolution HTTPS binding requires TLS (DID Resolution 9.1).
 """
 
+import logging
 import os
 from dataclasses import dataclass
 
 from acapy_agent.config.base import BaseSettings
+
+LOGGER = logging.getLogger(__name__)
 
 PLUGIN_CONFIG_KEY = "plugin_config"
 PLUGIN_CONFIG_SECTION = "w3c-vc-implementation"
@@ -81,6 +73,10 @@ PORT_ENV = "ACAPY_W3C_VCALM_PORT"
 TLS_CERT_ENV = "ACAPY_W3C_VCALM_TLS_CERT"
 TLS_KEY_ENV = "ACAPY_W3C_VCALM_TLS_KEY"
 PUBLIC_URL_ENV = "ACAPY_W3C_VCALM_PUBLIC_URL"
+# Instance settings this section had before instances moved to the wallet
+FORMER_INSTANCE_KEYS = ("issuers", "statuses", "holders", "workflow_issuer")
+# Warnings already logged (settings are read again on each admin request)
+WARNED: set = set()
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8080
 DEFAULT_CACHE_MAX_TTL = 3600
@@ -105,10 +101,6 @@ class Config:
     # The public URL, without a trailing slash. Default
     # http(s)://localhost:<port>
     public_url: str | None = None
-    issuers: tuple = ()
-    statuses: tuple = ()
-    holders: tuple = ()
-    workflow_issuer: str = "rdfc"
     oauth2: dict | None = None
     zcap: dict | None = None
 
@@ -139,6 +131,15 @@ class Config:
         def server_value(key: str, env: str, default=None):
             return value(key, env, default, server)
 
+        former = tuple(key for key in FORMER_INSTANCE_KEYS if key in section)
+        if former and former not in WARNED:
+            WARNED.add(former)
+            LOGGER.warning(
+                "%s: %s are no longer read; create VCALM instances with "
+                "POST /w3c/vcalm/instances on the admin API",
+                PLUGIN_CONFIG_SECTION,
+                ", ".join(former),
+            )
         tls_cert = server_value("tls_cert", TLS_CERT_ENV)
         tls_key = server_value("tls_key", TLS_KEY_ENV)
         if bool(tls_cert) != bool(tls_key):
@@ -179,10 +180,6 @@ class Config:
                 value("allow_private_hosts", "ACAPY_W3C_ALLOW_PRIVATE_HOSTS", False)
             ),
             public_url=(server_value("public_url", PUBLIC_URL_ENV) or None),
-            issuers=tuple(section.get("issuers") or ()),
-            statuses=tuple(section.get("statuses") or ()),
-            holders=tuple(section.get("holders") or ()),
-            workflow_issuer=str(section.get("workflow_issuer") or "rdfc"),
             oauth2=section.get("oauth2") or None,
             zcap=section.get("zcap") or None,
         )

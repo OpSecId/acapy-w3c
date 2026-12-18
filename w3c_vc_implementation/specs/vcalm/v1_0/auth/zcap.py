@@ -47,7 +47,7 @@ from .....common import jsonld, multikey
 from .....common.problems import ProblemError
 from .....common.verification_method import retrieve_verification_method
 from ....vc_di_eddsa.v1_0.cryptosuites import ed25519_signature_2020
-from .. import http
+from .. import http, instances
 
 ROOT_PREFIX = "urn:zcap:root:"
 MAX_CHAIN_LENGTH = 10
@@ -62,6 +62,14 @@ REQUIRED_HEADERS = (
     "capability-invocation",
 )
 INSTANCE = re.compile(r"/(issuers|verifiers|holders|statuses)/([^/]+)")
+# The instance type of each path segment
+PATH_TYPES = {
+    "issuers": "issuer",
+    "verifiers": "verifier",
+    "holders": "holder",
+    "statuses": "status",
+    "workflows": "workflows",
+}
 PARAMETER = re.compile(r'\s*([A-Za-z-]+)="([^"]*)"\s*(?:,|$)')
 
 
@@ -96,17 +104,12 @@ def instance_url(public_url: str, path: str) -> tuple[str, str, str] | None:
     return None
 
 
-def controller_of(request: web.Request, kind: str, name: str) -> str | None:
+async def controller_of(request: web.Request, kind: str, name: str) -> str | None:
     """The controller of an instance: its own, or the configured default."""
-    config = http.config(request)
-    entries = {
-        "issuers": config.issuers,
-        "statuses": config.statuses,
-        "holders": config.holders,
-    }.get(kind, ())
-    for entry in entries:
-        if str(entry.get("id")) == name and entry.get("controller"):
-            return str(entry["controller"])
+    kind = PATH_TYPES[kind]
+    entry = await instances.find(http.store(request), kind, name or None)
+    if entry is not None and entry.get("controller"):
+        return str(entry["controller"])
     return settings(request).get("controller")
 
 
@@ -155,7 +158,7 @@ async def check(request: web.Request) -> None:
     if found is None:
         raise NotAuthorized(403, "this endpoint is not invoked with a capability")
     kind, name, target_root = found
-    controller = controller_of(request, kind, name)
+    controller = await controller_of(request, kind, name)
     if not controller:
         raise NotAuthorized(403, "the instance has no capability controller")
     root = {

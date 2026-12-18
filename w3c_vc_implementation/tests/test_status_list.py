@@ -7,6 +7,7 @@ import gzip
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from vcalm_instances import provision
 
 from w3c_vc_implementation.common.problems import ProblemError
 from w3c_vc_implementation.specs.vc_bitstring_status_list.v1_0 import algorithms
@@ -197,6 +198,7 @@ CREDENTIAL = {
 async def client():
     app = web.Application()
     routes.register(app)
+    await provision(app)
     async with TestClient(TestServer(app)) as client:
         yield client
 
