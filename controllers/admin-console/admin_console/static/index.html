@@ -283,6 +283,7 @@ header p { margin: 6px 0 0; color: var(--muted); }
   gap: 4px 16px; margin: 0; align-items: center; }
 .rows dt { color: var(--muted); font-size: 12.5px; }
 .rows dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.rows ul.suites { margin: 0; padding-left: 18px; }
 .plain { font: 12.5px var(--mono); }
 .problem { padding: 8px 12px; background: var(--sunken); border: 1px solid var(--border);
   border-left: 2px solid var(--err); border-radius: var(--radius-sm); }
@@ -420,6 +421,7 @@ a.item:hover { text-decoration: none; border-color: var(--accent-line); }
       <a href="https://www.w3.org/TR/vcalm/" target="_blank" rel="noopener">W3C VCALM</a>.</p>
     <nav class="tabs" id="tabs">
       <a href="/" data-nav>Implementation</a>
+      <a href="/test-suites" data-nav>Test suites</a>
       <a href="/workflows" data-nav>Workflows</a>
       <a href="/interactions" data-nav>Interactions</a>
       <a href="/credentials" data-nav>Credentials</a>
@@ -831,7 +833,7 @@ function renderSession() {
   const box = $('session');
   // Without a session only the implementation is shown; records need one
   for(const tab of $('tabs').querySelectorAll('a')) {
-    tab.hidden = !session.did && tab.getAttribute('href') !== '/';
+    tab.hidden = !session.did && !PUBLIC_TABS.includes(tab.getAttribute('href'));
   }
   if(!session.did) {
     const input = el('input', {class: 'field', type: 'text', spellcheck: 'false',
@@ -934,8 +936,7 @@ async function viewImplementation() {
   if(!result.ok) {
     return [panel('This implementation', VCALM, el('p', {class: 'note', text:
       'A VCALM implementation, its instances and the W3C test suites it runs. '
-      + 'Sign in with a did:key to read it; add create or manage by signing a challenge.'})),
-      apiPanel()];
+      + 'Sign in with a did:key to read it; add create or manage by signing a challenge.'}))];
   }
   const data = result.data;
   const blocks = [];
@@ -950,23 +951,19 @@ async function viewImplementation() {
       stat('/interactions', count(interactions), 'interaction URLs'),
       stat('/credentials', count(credentials), 'stored credentials'),
       stat('/status-lists', count(lists), 'status lists')));
-  } else {
-    const signIn = el('button', {type: 'button', class: 'btn', text: 'Sign in'});
-    signIn.addEventListener('click', () => $('session').querySelector('input').focus());
-    blocks.push(panel('Public view', null, el('p', {class: 'note', text:
-      'This is the implementation as anyone sees it: its endpoints, DIDs and test-suite '
-      + 'configurations. Sign in with a did:key to see its workflows, interactions, '
-      + 'credentials and status lists.'}), el('div', {class: 'actions'}, signIn)));
   }
-  blocks.push(
-    jsonPanel('implementation', 'Implementation', VCALM, data,
-      rows([['name', data.name], ['agent URL', data.baseUrl], ['console URL', data.console],
-        ...Object.entries(data.issuers).map(([id, did]) => [`issuer ${id}`, did]),
-        ...(data.rootController ? [['root controller (zcap.controller)', data.rootController]] : []),
-        ...(data.oauth2 ? [['token endpoint', data.oauth2.tokenEndpoint],
-          ['client id', data.oauth2.clientId],
-          ['client secret', `environment variable ${data.oauth2.clientSecret}`]] : [])])));
-  for(const suite of data.suites) {
+  blocks.push(summaryPanel(data));
+  return blocks;
+}
+
+// The test suites this implementation runs, with their configurations
+async function viewTestSuites() {
+  const result = await api('GET', '/implementation');
+  if(!result.ok) {
+    return [panel('Test suites', null, problemBox(result.data, result.status)), apiPanel()];
+  }
+  const blocks = [];
+  for(const suite of result.data.suites) {
     const roles = Object.entries(suite.implementation)
       .filter(([, value]) => Array.isArray(value))
       .flatMap(([role, entries]) => entries.map(entry => [role,
@@ -977,7 +974,7 @@ async function viewImplementation() {
       + `# save localConfig.cjs here\n`
       + (suite.implementation.oauth2 ? `export ${suite.implementation.oauth2.clientSecret}=…\n` : '')
       + 'npm test';
-    blocks.push(jsonPanel(`suite-${suite.id}`, suite.title, repo, suite.implementation,
+    const card = jsonPanel(`suite-${suite.id}`, suite.title, repo, suite.implementation,
       suite.note && el('p', {class: 'note', text: suite.note}),
       roles.length ? el('dl', {class: 'rows'}, roles.map(([role, node]) =>
         [el('dt', {text: role}), el('dd', {}, node)])) : el('p', {class: 'empty',
@@ -986,17 +983,47 @@ async function viewImplementation() {
         copyButton(suite.localConfig, {title: 'Copy localConfig.cjs'}),
         el('pre', {text: suite.localConfig}))),
       section('Run', null, el('div', {class: 'json-view'},
-        copyButton(steps, {title: 'Copy commands'}), el('pre', {text: steps})))));
+        copyButton(steps, {title: 'Copy commands'}), el('pre', {text: steps}))));
+    card.id = `suite-${suite.id}`;
+    blocks.push(card);
   }
   blocks.push(apiPanel());
   return blocks;
+}
+
+// The landing summary: what the implementation is and where to start
+function summaryPanel(data) {
+  const entries = [['name', copyable(data.name)],
+    ['agent', el('span', {class: 'value'}, copyable(data.baseUrl),
+      link(`${data.baseUrl}/docs`, 'API docs'))]];
+  if(data.rootController) {
+    entries.push(['root controller', copyable(data.rootController, {max: 60})]);
+  }
+  if(data.oauth2) {
+    entries.push(['token endpoint', copyable(data.oauth2.tokenEndpoint)],
+      ['client id', copyable(data.oauth2.clientId)],
+      ['client secret', el('span', {class: 'plain',
+        text: `environment variable ${data.oauth2.clientSecret}`})]);
+  }
+  const suites = data.suites.map(suite => el('li', {},
+    el('a', {href: `/test-suites#suite-${suite.id}`, 'data-nav': '', text: suite.title})));
+  entries.push(['test suites', el('ul', {class: 'suites'}, suites)]);
+  const body = [el('dl', {class: 'rows'}, entries.map(([key, node]) =>
+    [el('dt', {text: key}), el('dd', {}, node)]))];
+  if(!session.did) {
+    const signIn = el('button', {type: 'button', class: 'btn', text: 'Sign in'});
+    signIn.addEventListener('click', () => $('session').querySelector('input').focus());
+    body.push(el('p', {class: 'note', text: 'Sign in with a did:key to see its records.'}),
+      el('div', {class: 'actions'}, signIn));
+  }
+  return panel('Summary', VCALM, ...body);
 }
 
 function apiPanel() {
   return panel('API', VCALM + '#http-api', el('p', {class: 'note', text:
     'Open endpoints need nothing; the others need a session with the scope shown. '
     + 'The console calls the agent\'s instances for you; the test suites, wallets and '
-    + 'verifiers call the agent directly (see the Implementation tab).'}),
+    + 'verifiers call the agent directly (see their configurations above).'}),
     el('div', {class: 'api'}, API.map(([verb, path, level]) => [
       el('span', {class: 'verb', text: verb}), el('span', {text: path}),
       el('span', {class: 'level'}, pill(level, LEVEL_TONE[level]))])));
@@ -1338,8 +1365,11 @@ function refId(ref) {
 }
 
 // ---- Router
+// The tabs shown without a session
+const PUBLIC_TABS = ['/', '/test-suites'];
 const VIEWS_BY_PATH = [
   [/^\/$/, viewImplementation, '/'],
+  [/^\/test-suites$/, viewTestSuites, '/test-suites'],
   [/^\/workflows$/, viewWorkflows, '/workflows'],
   [/^\/workflows\/([^/]+)$/, viewWorkflow, '/workflows'],
   [/^\/workflows\/([^/]+)\/exchanges\/([^/]+)(?:\/(?:vpr|protocols))?$/, viewExchange, '/workflows'],
@@ -1381,6 +1411,7 @@ async function render() {
   out.classList.remove('fresh');
   void out.offsetWidth;
   out.classList.add('fresh');
+  if(location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
 (async () => {
