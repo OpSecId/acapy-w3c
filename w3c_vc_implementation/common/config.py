@@ -17,7 +17,7 @@ endpoints and DID resolution.
   certificate chain.
 - ``vcalm.tls_key`` or ``ACAPY_W3C_VCALM_TLS_KEY``: path to the PEM private
   key of that certificate.
-- ``vcalm.base_url`` or ``ACAPY_W3C_VCALM_BASE_URL``: the public URL of this
+- ``vcalm.public_url`` or ``ACAPY_W3C_VCALM_PUBLIC_URL``: the public URL of this
   server, for example ``https://vc.example``. URLs the services publish
   (status list credentials, workflows, exchanges) start with it. Default
   ``http://localhost:<port>``.
@@ -74,7 +74,7 @@ HOST_ENV = "ACAPY_W3C_VCALM_HOST"
 PORT_ENV = "ACAPY_W3C_VCALM_PORT"
 TLS_CERT_ENV = "ACAPY_W3C_VCALM_TLS_CERT"
 TLS_KEY_ENV = "ACAPY_W3C_VCALM_TLS_KEY"
-BASE_URL_ENV = "ACAPY_W3C_VCALM_BASE_URL"
+PUBLIC_URL_ENV = "ACAPY_W3C_VCALM_PUBLIC_URL"
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8080
 DEFAULT_CACHE_MAX_TTL = 3600
@@ -96,20 +96,23 @@ class Config:
     cache_max_entries: int = DEFAULT_CACHE_MAX_ENTRIES
     max_fetch_bytes: int = DEFAULT_MAX_FETCH_BYTES
     allow_private_hosts: bool = False
-    base_url: str | None = None
+    # The public URL, without a trailing slash. Default
+    # http(s)://localhost:<port>
+    public_url: str | None = None
     issuers: tuple = ()
     statuses: tuple = ()
     holders: tuple = ()
     workflow_issuer: str = "rdfc"
     oauth2: dict | None = None
 
-    @property
-    def public_url(self) -> str:
-        """The public base URL, without a trailing slash."""
-        if self.base_url:
-            return str(self.base_url).rstrip("/")
-        scheme = "https" if self.tls else "http"
-        return f"{scheme}://localhost:{self.port}"
+    def __post_init__(self):
+        """Fill in the default public URL, and drop a trailing slash."""
+        if self.public_url:
+            url = str(self.public_url).rstrip("/")
+        else:
+            scheme = "https" if self.tls else "http"
+            url = f"{scheme}://localhost:{self.port}"
+        object.__setattr__(self, "public_url", url)
 
     @property
     def tls(self) -> bool:
@@ -168,7 +171,7 @@ class Config:
             allow_private_hosts=flag(
                 value("allow_private_hosts", "ACAPY_W3C_ALLOW_PRIVATE_HOSTS", False)
             ),
-            base_url=(server_value("base_url", BASE_URL_ENV) or None),
+            public_url=(server_value("public_url", PUBLIC_URL_ENV) or None),
             issuers=tuple(section.get("issuers") or ()),
             statuses=tuple(section.get("statuses") or ()),
             holders=tuple(section.get("holders") or ()),

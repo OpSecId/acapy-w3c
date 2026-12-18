@@ -63,7 +63,7 @@ async def ui_page(**settings):
 def test_settings_from_env():
     settings = Settings.from_env(
         {
-            "AGENT_URL": "http://agent:8080/",
+            "AGENT_VCALM_URL": "http://agent:8080/",
             "PORT": "9000",
             "RESOLVER_TITLE": "DID Observer",
             "RESOLVER_ACCENT": "#0E8FA3",
@@ -79,11 +79,15 @@ def test_settings_from_env():
 def test_settings_need_agent_url():
     with pytest.raises(ValueError):
         Settings.from_env({})
+    # AGENT_URL is not read
+    with pytest.raises(ValueError, match="AGENT_VCALM_URL"):
+        Settings.from_env({"AGENT_URL": "http://agent"})
 
 
 def test_settings_accent_validation(caplog):
     assert (
-        Settings.from_env({"AGENT_URL": "x", "RESOLVER_ACCENT": "red; x"}).accent is None
+        Settings.from_env({"AGENT_VCALM_URL": "x", "RESOLVER_ACCENT": "red; x"}).accent
+        is None
     )
     assert "not a #rrggbb color" in caplog.text
 

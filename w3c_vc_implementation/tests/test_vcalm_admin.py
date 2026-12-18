@@ -27,7 +27,7 @@ async def make_profile(**plugin):
             "wallet.key_derivation_method": "RAW",
             "admin.admin_api_key": API_KEY,
             "plugin_config": {
-                "w3c-vc-implementation": {"vcalm": {"base_url": PUBLIC}, **plugin}
+                "w3c-vc-implementation": {"vcalm": {"public_url": PUBLIC}, **plugin}
             },
         }
     )

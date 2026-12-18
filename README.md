@@ -94,7 +94,7 @@ the server serves the VCALM endpoints and DID resolution.
 | `vcalm.port` | `ACAPY_W3C_VCALM_PORT` | Port the public server listens on (default `8080`) |
 | `vcalm.tls_cert` | `ACAPY_W3C_VCALM_TLS_CERT` | PEM certificate chain; with `tls_key`, the server serves HTTPS |
 | `vcalm.tls_key` | `ACAPY_W3C_VCALM_TLS_KEY` | PEM private key of `tls_cert` |
-| `vcalm.base_url` | `ACAPY_W3C_VCALM_BASE_URL` | The server's public URL, which the URLs it publishes start with (default `http://localhost:<port>`) |
+| `vcalm.public_url` | `ACAPY_W3C_VCALM_PUBLIC_URL` | The server's public URL, which the URLs it publishes start with (default `http://localhost:<port>`) |
 | `cache_max_ttl` | `ACAPY_W3C_CACHE_MAX_TTL` | Longest time a fetched file stays cached, in seconds (default `3600`) |
 | `cache_negative_ttl` | `ACAPY_W3C_CACHE_NEGATIVE_TTL` | How long a failed fetch stays cached, in seconds (default `60`) |
 | `cache_max_entries` | `ACAPY_W3C_CACHE_MAX_ENTRIES` | Most cached files kept (default `1000`) |
@@ -111,7 +111,7 @@ w3c-vc-implementation:
   vcalm:
     host: 0.0.0.0
     port: 8080
-    base_url: https://vc.example
+    public_url: https://vc.example
     # tls_cert: /path/to/cert.pem
     # tls_key: /path/to/key.pem
 ```
@@ -128,7 +128,7 @@ They talk to the agent over HTTP and import nothing from the plugin.
   resolver page. It forwards `GET /1.0/identifiers/{did}` to the agent and
   shows the result. `GET /{did}` with `Accept: application/did-resolution`
   is a shortcut for the same request. Run it beside the agent with
-  `AGENT_URL` set to the agent's public server.
+  `AGENT_VCALM_URL` set to the agent's public server.
 - [`controllers/admin-console`](controllers/admin-console/README.md): a VCALM
   coordinator. It serves the console page, interaction URLs and callback
   URLs, keeps an index of the agent's records from the admin list endpoints

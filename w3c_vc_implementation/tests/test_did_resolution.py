@@ -139,14 +139,14 @@ def test_config_from_plugin_config(monkeypatch):
         "ACAPY_W3C_VCALM_PORT",
         "ACAPY_W3C_VCALM_TLS_CERT",
         "ACAPY_W3C_VCALM_TLS_KEY",
-        "ACAPY_W3C_VCALM_BASE_URL",
+        "ACAPY_W3C_VCALM_PUBLIC_URL",
     ):
         monkeypatch.delenv(env, raising=False)
-    server = {"host": "127.0.0.1", "port": 8443, "base_url": "https://vc.example/"}
+    server = {"host": "127.0.0.1", "port": 8443, "public_url": "https://vc.example/"}
     config = Config.from_settings(
         {"plugin_config": {"w3c-vc-implementation": {"vcalm": server}}}
     )
-    assert config == Config(host="127.0.0.1", port=8443, base_url="https://vc.example/")
+    assert config == Config(host="127.0.0.1", port=8443, public_url="https://vc.example/")
     assert config.public_url == "https://vc.example"
     assert not config.tls
 

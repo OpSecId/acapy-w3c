@@ -11,7 +11,7 @@ other Accept gets a 404.
 
 Settings, from the environment:
 
-- ``AGENT_URL``: base URL of the agent's public server (its ``vcalm.port``),
+- ``AGENT_VCALM_URL``: base URL of the agent's public server (its ``vcalm.port``),
   for example ``http://localhost:8080``. Required.
 - ``HOST`` and ``PORT``: where this app listens. Defaults ``0.0.0.0`` and
   ``8000``.
@@ -81,9 +81,9 @@ class Settings:
     @classmethod
     def from_env(cls, env=os.environ) -> "Settings":
         """Read the settings from environment variables."""
-        agent_url = env.get("AGENT_URL", "").rstrip("/")
+        agent_url = env.get("AGENT_VCALM_URL", "").rstrip("/")
         if not agent_url:
-            raise ValueError("AGENT_URL is not set")
+            raise ValueError("AGENT_VCALM_URL is not set")
         return cls(
             agent_url=agent_url,
             host=env.get("HOST", "0.0.0.0"),

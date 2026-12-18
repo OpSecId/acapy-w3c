@@ -19,14 +19,14 @@ the agent's admin list endpoints (`/w3c/vcalm/*`).
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `AGENT_URL` | The agent's public server (its `vcalm.port`), as the console reaches it | required |
-| `AGENT_PUBLIC_URL` | The same server's URL as the agent writes it into records (its `vcalm.base_url`) | `AGENT_URL` |
+| `AGENT_VCALM_URL` | The agent's public server (its `vcalm.port`), as the console reaches it | required |
+| `AGENT_VCALM_PUBLIC_URL` | The same server's URL as the agent writes it into records (its `vcalm.public_url`) | `AGENT_VCALM_URL` |
 | `AGENT_ADMIN_URL` | The agent's ACA-Py admin API | required |
 | `AGENT_ADMIN_API_KEY` | The admin API key, if the agent has one | none |
 | `AGENT_TENANT_TOKEN` | With multitenancy, a tenant's token: the console indexes that tenant's wallet | none |
 | `AGENT_WALLET_ID`, `AGENT_WALLET_KEY` | With multitenancy, a tenant wallet to ask a token for | none |
 | `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | An OAuth 2.0 client of the plugin's token endpoint | none (no token sent) |
-| `BASE_URL` | The console's public URL, used in interaction URLs | `http://localhost:<PORT>` |
+| `CONSOLE_PUBLIC_URL` | The console's public URL, used in interaction URLs | `http://localhost:<PORT>` |
 | `HOST`, `PORT` | Where the console listens | `0.0.0.0`, `8000` |
 | `CONSOLE_TITLE`, `CONSOLE_TAGLINE` | Name and line shown on the page | `VCALM Admin Console`, `Coordinate a VCALM implementation` |
 | `CONSOLE_ACCENT` | Brand color, `#rrggbb` | the page's blue |
@@ -52,7 +52,7 @@ uv run python -m admin_console.sign KEYFILE        # paste the challenge, Ctrl-D
 
 ```sh
 uv sync
-AGENT_URL=http://localhost:8080 AGENT_ADMIN_URL=http://localhost:8031 \
+AGENT_VCALM_URL=http://localhost:8080 AGENT_ADMIN_URL=http://localhost:8031 \
   AGENT_ADMIN_API_KEY=... uv run admin-console
 ```
 
@@ -60,7 +60,7 @@ With Docker:
 
 ```sh
 docker build -t admin-console .
-docker run -p 8000:8000 -e AGENT_URL=http://agent:8080 \
+docker run -p 8000:8000 -e AGENT_VCALM_URL=http://agent:8080 \
   -e AGENT_ADMIN_URL=http://agent:8031 -e CONSOLE_DB=/data/console.db \
   -v console-data:/data admin-console
 ```
