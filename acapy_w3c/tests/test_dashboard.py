@@ -587,3 +587,9 @@ async def test_page_has_its_favicon(client):
     svg = unquote(icon.removeprefix("data:image/svg+xml,"))
     assert svg.startswith("<svg") and "<rect" in svg and "#1d4ed8" in svg
     assert "img-src data:;" in response.headers["Content-Security-Policy"]
+
+
+def test_page_policy_without_images():
+    from acapy_w3c.dashboard import routes as dashboard_routes
+
+    assert "img-src" not in dashboard_routes.ui_content_security_policy("<p></p>")

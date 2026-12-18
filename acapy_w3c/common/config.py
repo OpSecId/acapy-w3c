@@ -22,11 +22,10 @@ variables as a fallback:
 - ``allow_private_hosts`` or ``ACAPY_W3C_ALLOW_PRIVATE_HOSTS``: also fetch
   DID files from loopback, private and other non-public addresses (``true``
   or ``false``). Default false; for local testing only.
-- ``ui_title`` or ``ACAPY_W3C_UI_TITLE``: name shown on the resolver page.
-  Default ``DID Resolver``.
-- ``ui_tagline`` or ``ACAPY_W3C_UI_TAGLINE``: line under the name.
-- ``ui_accent`` or ``ACAPY_W3C_UI_ACCENT``: brand color of the resolver page,
-  as ``#rrggbb``. Other values are ignored with a warning.
+- ``ui_accent`` or ``ACAPY_W3C_UI_ACCENT``: brand color of the dashboard
+  page, as ``#rrggbb``. Other values are ignored with a warning. (The
+  resolver page is the ``controllers/did-resolver`` app, with its own
+  settings.)
 - ``base_url`` or ``ACAPY_W3C_BASE_URL``: the public URL of this server, for
   example ``https://vc.example``. URLs the services publish (status list
   credentials, exchanges, interaction URLs) start with it. Default
@@ -66,8 +65,8 @@ Dashboard (a second server, for managing a test suite implementation; see
   does. With them the dashboard can serve HTTPS while the public server
   serves plain HTTP.
 - ``dashboard.title`` / ``ACAPY_W3C_DASHBOARD_TITLE`` and
-  ``dashboard.tagline`` / ``ACAPY_W3C_DASHBOARD_TAGLINE``: page branding;
-  ``ui_accent`` is shared with the resolver page.
+  ``dashboard.tagline`` / ``ACAPY_W3C_DASHBOARD_TAGLINE``: page branding,
+  with ``ui_accent``.
 - ``dashboard.grants`` or ``ACAPY_W3C_DASHBOARD_GRANTS`` (JSON): the
   permissions each ``did:key`` may add to its session, for example
   ``{"did:key:z6Mk...": ["create", "manage"]}``.
@@ -100,8 +99,6 @@ DEFAULT_CACHE_MAX_TTL = 3600
 DEFAULT_CACHE_NEGATIVE_TTL = 60
 DEFAULT_CACHE_MAX_ENTRIES = 1000
 DEFAULT_MAX_FETCH_BYTES = 5 * 1024 * 1024
-DEFAULT_UI_TITLE = "DID Resolver"
-DEFAULT_UI_TAGLINE = "Resolve a DID and inspect the result"
 ACCENT_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
 
 LOGGER = logging.getLogger(__name__)
@@ -120,8 +117,6 @@ class Config:
     cache_max_entries: int = DEFAULT_CACHE_MAX_ENTRIES
     max_fetch_bytes: int = DEFAULT_MAX_FETCH_BYTES
     allow_private_hosts: bool = False
-    ui_title: str = DEFAULT_UI_TITLE
-    ui_tagline: str = DEFAULT_UI_TAGLINE
     ui_accent: str | None = None
     base_url: str | None = None
     issuers: tuple = ()
@@ -217,10 +212,6 @@ class Config:
             ),
             allow_private_hosts=flag(
                 value("allow_private_hosts", "ACAPY_W3C_ALLOW_PRIVATE_HOSTS", False)
-            ),
-            ui_title=str(value("ui_title", "ACAPY_W3C_UI_TITLE", DEFAULT_UI_TITLE)),
-            ui_tagline=str(
-                value("ui_tagline", "ACAPY_W3C_UI_TAGLINE", DEFAULT_UI_TAGLINE)
             ),
             ui_accent=accent(value("ui_accent", "ACAPY_W3C_UI_ACCENT")),
             base_url=(value("base_url", "ACAPY_W3C_BASE_URL") or None),

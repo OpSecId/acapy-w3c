@@ -6,9 +6,9 @@ Credentials family.
 
 > **Status:** DID Resolution is implemented for did:key, did:jwk, did:web
 > and did:webvh (`GET
-> /1.0/identifiers/{did}`), with a small resolver page at `GET /` on the same
-> server. `GET /{did}` with `Accept: application/did-resolution` is a shortcut
-> for the same endpoint. Every other specification is still a stub.
+> /1.0/identifiers/{did}`). The resolver page is a separate app,
+> [`controllers/did-resolver`](controllers/did-resolver/README.md). Every
+> other specification is still a stub.
 
 ## Description
 
@@ -97,9 +97,7 @@ are the fallback.
 | `cache_max_entries` | `ACAPY_W3C_CACHE_MAX_ENTRIES` | Most cached files kept (default `1000`) |
 | `max_fetch_bytes` | `ACAPY_W3C_MAX_FETCH_BYTES` | Largest file fetched, in bytes (default 5 MiB) |
 | `allow_private_hosts` | `ACAPY_W3C_ALLOW_PRIVATE_HOSTS` | Also fetch DID files from loopback, private and other non-public addresses (default `false`; for local testing only) |
-| `ui_title` | `ACAPY_W3C_UI_TITLE` | Name shown on the resolver page (default `DID Resolver`) |
-| `ui_tagline` | `ACAPY_W3C_UI_TAGLINE` | Line under the name on the resolver page |
-| `ui_accent` | `ACAPY_W3C_UI_ACCENT` | Brand color of the resolver page, as `#rrggbb`; every tint is derived from it |
+| `ui_accent` | `ACAPY_W3C_UI_ACCENT` | Brand color of the dashboard page, as `#rrggbb`; every tint is derived from it |
 
 Without `tls_cert` and `tls_key` the server serves plain HTTP. The DID
 Resolution HTTPS binding requires TLS (9.1), so terminate TLS in front of
@@ -115,6 +113,18 @@ acapy_w3c:
 ```
 
 All specifications share one server and one configuration section.
+
+## Controllers
+
+The user interfaces are ACA-Py controllers: standalone apps under
+`controllers/`, each with its own `pyproject.toml`, tests and Dockerfile.
+They talk to the agent over HTTP and import nothing from the plugin.
+
+- [`controllers/did-resolver`](controllers/did-resolver/README.md): a DID
+  resolver page. It forwards `GET /1.0/identifiers/{did}` to the agent and
+  shows the result. `GET /{did}` with `Accept: application/did-resolution`
+  is a shortcut for the same request. Run it beside the agent with
+  `AGENT_URL` set to the agent's acapy_w3c public server.
 
 ## Design
 
@@ -178,6 +188,8 @@ acapy_w3c/
                             presentation_request.py (3.4)
   tests/                    plugin-level tests
 docker/                     Dockerfile and default ACA-Py config
+controllers/                standalone apps that talk to the agent over HTTP
+  did-resolver/             resolver page (its own pyproject, tests, Dockerfile)
 ```
 
 Unit tests for a module go in a `tests/` folder next to it.
