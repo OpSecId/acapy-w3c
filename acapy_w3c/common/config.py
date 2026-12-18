@@ -22,13 +22,9 @@ variables as a fallback:
 - ``allow_private_hosts`` or ``ACAPY_W3C_ALLOW_PRIVATE_HOSTS``: also fetch
   DID files from loopback, private and other non-public addresses (``true``
   or ``false``). Default false; for local testing only.
-- ``ui_accent`` or ``ACAPY_W3C_UI_ACCENT``: brand color of the dashboard
-  page, as ``#rrggbb``. Other values are ignored with a warning. (The
-  resolver page is the ``controllers/did-resolver`` app, with its own
-  settings.)
 - ``base_url`` or ``ACAPY_W3C_BASE_URL``: the public URL of this server, for
   example ``https://vc.example``. URLs the services publish (status list
-  credentials, exchanges, interaction URLs) start with it. Default
+  credentials, workflows, exchanges) start with it. Default
   ``http://localhost:<port>``.
 - ``issuers``: VCALM issuer instances, a list of objects with ``id`` and
   ``cryptosuites`` (for example ``[{"id": "rdfc", "cryptosuites":
@@ -51,38 +47,16 @@ variables as a fallback:
   ``client_id``, ``client_secret_sha256`` and ``scopes``) and
   ``token_lifetime`` in seconds. See ``specs/vcalm/v1_0/auth/oauth2.py``.
 
-Dashboard (a second server, for managing a test suite implementation; see
-``acapy_w3c/dashboard``):
-
-- ``dashboard.port`` or ``ACAPY_W3C_DASHBOARD_PORT``: port of the dashboard
-  server. Without it the dashboard does not run.
-- ``dashboard.base_url`` or ``ACAPY_W3C_DASHBOARD_BASE_URL``: its public URL.
-  Default ``http(s)://localhost:<dashboard port>``.
-- ``dashboard.tls_cert`` / ``ACAPY_W3C_DASHBOARD_TLS_CERT`` and
-  ``dashboard.tls_key`` / ``ACAPY_W3C_DASHBOARD_TLS_KEY``: the dashboard's
-  own certificate and key (both or neither). Without them the dashboard uses
-  ``tls_cert`` and ``tls_key``, so it serves HTTPS when the public server
-  does. With them the dashboard can serve HTTPS while the public server
-  serves plain HTTP.
-- ``dashboard.title`` / ``ACAPY_W3C_DASHBOARD_TITLE`` and
-  ``dashboard.tagline`` / ``ACAPY_W3C_DASHBOARD_TAGLINE``: page branding,
-  with ``ui_accent``.
-- ``dashboard.grants`` or ``ACAPY_W3C_DASHBOARD_GRANTS`` (JSON): the
-  permissions each ``did:key`` may add to its session, for example
-  ``{"did:key:z6Mk...": ["create", "manage"]}``.
-- ``dashboard.issuer``, ``verifier``, ``holder``, ``status``: the instances
-  behind the dashboard's routes. Defaults ``status``, ``default``,
-  ``default``, ``default``.
+The user interfaces are ACA-Py controllers outside the plugin
+(``controllers/did-resolver`` and ``controllers/admin-console``), with their
+own settings.
 
 With both ``tls_cert`` and ``tls_key`` the server serves HTTPS. Without them
 it serves plain HTTP, for use behind a proxy that terminates TLS: the DID
 Resolution HTTPS binding requires TLS (DID Resolution 9.1).
 """
 
-import json
-import logging
 import os
-import re
 from dataclasses import dataclass
 
 from acapy_agent.config.base import BaseSettings
@@ -99,9 +73,6 @@ DEFAULT_CACHE_MAX_TTL = 3600
 DEFAULT_CACHE_NEGATIVE_TTL = 60
 DEFAULT_CACHE_MAX_ENTRIES = 1000
 DEFAULT_MAX_FETCH_BYTES = 5 * 1024 * 1024
-ACCENT_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
-
-LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -117,17 +88,12 @@ class Config:
     cache_max_entries: int = DEFAULT_CACHE_MAX_ENTRIES
     max_fetch_bytes: int = DEFAULT_MAX_FETCH_BYTES
     allow_private_hosts: bool = False
-    ui_accent: str | None = None
     base_url: str | None = None
     issuers: tuple = ()
     statuses: tuple = ()
     holders: tuple = ()
     workflow_issuer: str = "rdfc"
     oauth2: dict | None = None
-    dashboard: dict | None = None
-    # Set on the dashboard's copy of the configuration: the public server's
-    # own URL (public_url is then the dashboard's URL)
-    plugin_url: str | None = None
 
     @property
     def public_url(self) -> str:
@@ -136,30 +102,6 @@ class Config:
             return str(self.base_url).rstrip("/")
         scheme = "https" if self.tls else "http"
         return f"{scheme}://localhost:{self.port}"
-
-    @property
-    def server_url(self) -> str:
-        """The public server's URL (also from the dashboard's configuration)."""
-        return self.plugin_url or self.public_url
-
-    @property
-    def dashboard_url(self) -> str | None:
-        """The dashboard's public URL, without a trailing slash; None if off."""
-        dashboard = self.dashboard or {}
-        if not dashboard.get("port"):
-            return None
-        if dashboard.get("base_url"):
-            return str(dashboard["base_url"]).rstrip("/")
-        scheme = "https" if all(self.dashboard_tls) else "http"
-        return f"{scheme}://localhost:{dashboard['port']}"
-
-    @property
-    def dashboard_tls(self) -> tuple[str | None, str | None]:
-        """The dashboard's certificate and key: its own, else the server's."""
-        dashboard = self.dashboard or {}
-        if dashboard.get("tls_cert"):
-            return dashboard["tls_cert"], dashboard["tls_key"]
-        return self.tls_cert, self.tls_key
 
     @property
     def tls(self) -> bool:
@@ -213,44 +155,13 @@ class Config:
             allow_private_hosts=flag(
                 value("allow_private_hosts", "ACAPY_W3C_ALLOW_PRIVATE_HOSTS", False)
             ),
-            ui_accent=accent(value("ui_accent", "ACAPY_W3C_UI_ACCENT")),
             base_url=(value("base_url", "ACAPY_W3C_BASE_URL") or None),
             issuers=tuple(section.get("issuers") or ()),
             statuses=tuple(section.get("statuses") or ()),
             holders=tuple(section.get("holders") or ()),
             workflow_issuer=str(section.get("workflow_issuer") or "rdfc"),
             oauth2=section.get("oauth2") or None,
-            dashboard=dashboard_settings(section.get("dashboard") or {}),
         )
-
-
-DASHBOARD_ENV = {
-    "port": "ACAPY_W3C_DASHBOARD_PORT",
-    "base_url": "ACAPY_W3C_DASHBOARD_BASE_URL",
-    "title": "ACAPY_W3C_DASHBOARD_TITLE",
-    "tagline": "ACAPY_W3C_DASHBOARD_TAGLINE",
-    "grants": "ACAPY_W3C_DASHBOARD_GRANTS",
-    "tls_cert": "ACAPY_W3C_DASHBOARD_TLS_CERT",
-    "tls_key": "ACAPY_W3C_DASHBOARD_TLS_KEY",
-}
-
-
-def dashboard_settings(section: dict) -> dict | None:
-    """The dashboard settings: the plugin section, then the environment."""
-    settings = dict(section)
-    for key, env in DASHBOARD_ENV.items():
-        if settings.get(key) is None and os.getenv(env):
-            settings[key] = os.getenv(env)
-    if isinstance(settings.get("grants"), str):
-        settings["grants"] = json.loads(settings["grants"])
-    if settings.get("port") is not None:
-        settings["port"] = int(settings["port"])
-    if bool(settings.get("tls_cert")) != bool(settings.get("tls_key")):
-        raise ValueError(
-            f"{PLUGIN_CONFIG_SECTION}.dashboard: set both tls_cert and tls_key, "
-            "or neither"
-        )
-    return settings or None
 
 
 def flag(value) -> bool:
@@ -258,17 +169,3 @@ def flag(value) -> bool:
     if isinstance(value, bool):
         return value
     return str(value).strip().lower() in ("true", "1", "yes")
-
-
-def accent(color) -> str | None:
-    """The color if it is ``#rrggbb``; otherwise None, with a warning."""
-    if not color:
-        return None
-    if ACCENT_PATTERN.fullmatch(str(color)):
-        return str(color).lower()
-    LOGGER.warning(
-        "%s: ui_accent %r is not a #rrggbb color; using the default",
-        PLUGIN_CONFIG_SECTION,
-        color,
-    )
-    return None

@@ -1,4 +1,4 @@
-"""VCALM workflows, exchanges, interactions, holder and indexAllocator."""
+"""VCALM workflows, exchanges, holder and indexAllocator."""
 
 import json
 import uuid
@@ -365,34 +365,6 @@ async def test_invite_request_response(client):
     assert state["variables"]["results"]["auth"]["inviteRequest"] == {
         "inviteResponse": body
     }
-
-
-async def test_interaction_url(client):
-    exchange = await create_exchange(client, did_auth_workflow())
-    refused = await client.post("/interactions", json={"exchange": "https://x.example/"})
-    assert refused.status == 400
-    created = await client.post(
-        "/interactions", json={"exchange": "http://localhost:8080" + exchange}
-    )
-    assert created.status == 201, await created.text()
-    url = urlsplit((await created.json())["interactionUrl"])
-    assert url.query == "iuv=1"
-    found = await client.get(
-        url.path + "?" + url.query, headers={"Accept": "application/json"}
-    )
-    protocols = (await found.json())["protocols"]
-    assert protocols["vcapi"].endswith(exchange)
-    page = await client.get(url.path + "?iuv=1", headers={"Accept": "x/unknown"})
-    assert page.status == 200 and page.content_type == "text/html"
-    missing = await client.get(url.path, headers={"Accept": "application/json"})
-    assert missing.status == 400
-
-
-async def test_callback_endpoint(client):
-    refused = await client.post("/callbacks/abc", json={"event": {}})
-    assert refused.status == 400
-    body = {"event": {"data": {"exchangeId": "https://x.example/exchanges/1"}}}
-    assert (await client.post("/callbacks/abc", json=body)).status == 200
 
 
 async def test_holder_presentations(client):

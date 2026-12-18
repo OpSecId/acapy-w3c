@@ -133,21 +133,12 @@ async def test_http_error_status(client, did, accept, query, status):
     assert body["didResolutionMetadata"]["error"]["type"].startswith(ERROR)
 
 
-def test_config_ui_accent_validation(monkeypatch, caplog):
-    monkeypatch.setenv("ACAPY_W3C_UI_ACCENT", "red; background: url(x)")
-    assert Config.from_settings({}).ui_accent is None
-    assert "not a #rrggbb color" in caplog.text
-    monkeypatch.setenv("ACAPY_W3C_UI_ACCENT", "#0E8FA3")
-    assert Config.from_settings({}).ui_accent == "#0e8fa3"
-
-
 def test_config_from_plugin_config(monkeypatch):
     for env in (
         "ACAPY_W3C_HOST",
         "ACAPY_W3C_PORT",
         "ACAPY_W3C_TLS_CERT",
         "ACAPY_W3C_TLS_KEY",
-        "ACAPY_W3C_UI_ACCENT",
     ):
         monkeypatch.delenv(env, raising=False)
     config = Config.from_settings(

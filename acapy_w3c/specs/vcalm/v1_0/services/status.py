@@ -67,22 +67,11 @@ def instance_of(request: web.Request, status_id: str | None = None):
 
 
 def lists_url(request: web.Request, instance) -> str:
-    """The URL new status lists of an instance are published under.
+    """The URL an instance's new status lists are published under.
 
-    On the dashboard server its status instance publishes at
-    ``/status-lists``; otherwise at ``/statuses/{statusId}/status-lists``.
+    ``/statuses/{statusId}/status-lists`` on the public server.
     """
-    config = http.config(request)
-    if request.app.get(http.DASHBOARD_KEY) and instance.id == dashboard_status(config):
-        return f"{config.dashboard_url}/status-lists"
-    return f"{config.server_url}/statuses/{instance.id}/status-lists"
-
-
-def dashboard_status(config) -> str | None:
-    """The status instance behind the dashboard's /status-lists, if any."""
-    if config.dashboard_url is None:
-        return None
-    return str((config.dashboard or {}).get("status") or "default")
+    return f"{http.config(request).public_url}/statuses/{instance.id}/status-lists"
 
 
 def list_url(request: web.Request, instance, record: dict) -> str:
@@ -221,10 +210,7 @@ async def allocate(
 
 def local_list_ids(config, url: str) -> tuple[str, str] | None:
     """The status instance and list ids of a list URL this plugin publishes."""
-    dashboard = config.dashboard_url
-    if dashboard and url.startswith(f"{dashboard}/status-lists/"):
-        return dashboard_status(config), url[len(f"{dashboard}/status-lists/") :]
-    prefix = f"{config.server_url}/statuses/"
+    prefix = f"{config.public_url}/statuses/"
     if not url.startswith(prefix):
         return None
     status_id, _, rest = url[len(prefix) :].partition("/status-lists/")

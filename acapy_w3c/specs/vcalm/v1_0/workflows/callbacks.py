@@ -1,11 +1,11 @@
-"""Exchange step callbacks, sent and received.
+"""Exchange step callbacks, sent by the workflow service.
 
 Spec: VCALM v1.0, 3.6.8 Exchange Step Callbacks
 https://www.w3.org/TR/vcalm/#exchange-step-callbacks
 
 The workflow service sends a step's callback once the step has run
-(``notify``); the coordinator endpoint ``POST /callbacks/{localCallbackId}``
-receives callbacks and keeps their data under the callback id.
+(``notify``) to the callback URL the step names. Receiving callbacks is a
+coordinator's part: see ``controllers/admin-console``.
 """
 
 import asyncio
@@ -14,12 +14,8 @@ import logging
 import aiohttp
 from aiohttp import web
 
-from .. import http
-from ..http import BadRequest, handler, json_response
-
 LOGGER = logging.getLogger(__name__)
 
-CALLBACKS = "callback"
 CALLBACK_TIMEOUT = aiohttp.ClientTimeout(total=10)
 # Callbacks in flight, kept so they are not collected before they finish
 _CALLBACKS: set = set()
@@ -60,29 +56,3 @@ async def send_callback(url: str, data: dict) -> None:
                     LOGGER.warning("callback %s answered %s", url, response.status)
     except (aiohttp.ClientError, asyncio.TimeoutError) as error:
         LOGGER.warning("callback %s failed: %s", url, error)
-
-
-@handler
-async def receive_callback(request: web.Request) -> web.Response:
-    """Receive an exchange step callback.
-
-    POST /callbacks/{localCallbackId}
-    Spec: 3.6.8 Exchange Step Callbacks
-    https://www.w3.org/TR/vcalm/#exchange-step-callbacks
-
-    The data is kept under the callback id, for the coordinator to read.
-    """
-    body = await http.read_json(request)
-    http.only_keys(body, {"event"}, "the callback data")
-    event = body.get("event")
-    data = event.get("data") if isinstance(event, dict) else None
-    # event: "It MUST be an object of the following form: data"; data: "It
-    # MUST be an object of the following form: exchangeId"
-    if not isinstance(data, dict) or not isinstance(data.get("exchangeId"), str):
-        raise BadRequest("the callback has no event.data.exchangeId")
-    callback_id = request.match_info["localCallbackId"]
-    store = http.store(request)
-    record = await store.get(CALLBACKS, callback_id) or {"events": []}
-    record["events"].append(event)
-    await store.put(CALLBACKS, callback_id, record)
-    return json_response({})
