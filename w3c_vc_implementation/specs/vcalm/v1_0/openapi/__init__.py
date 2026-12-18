@@ -14,7 +14,9 @@ issuer descriptions, DID resolution) have short descriptions of their own.
 ``servers`` is the server's public URL. With OAuth 2.0 clients configured,
 the operations that need a token name a client credentials scheme. Each
 operation is tagged with the service it belongs to (``TAGS``), in place of
-the specification's tags, which group operations by resource.
+the specification's tags, which group operations by resource. A
+specification summary too long for Swagger UI's operation list is replaced
+by a short one (``SUMMARIES``) and kept at the start of the description.
 
 ``GET /docs`` serves Swagger UI for that document, from the Swagger UI files
 that ACA-Py's ``aiohttp_apispec`` dependency installs.
@@ -91,6 +93,29 @@ TAGS = [
     ("/.well-known/oauth-authorization-server", "Authorization", None),
     ("/1.0/identifiers/", "DID Resolution", "Resolve DIDs (DID Resolution 9.1)."),
 ]
+
+
+# Short summaries for the specification's long ones, by operationId
+SUMMARIES = {
+    "getCredential": "Get a credential.",
+    "deleteCredential": "Delete a credential.",
+    "challenge": "Create a challenge.",
+    "participateInExchange": "Participate in an exchange.",
+    "receiveInvitationResponse": "Respond to an invite request.",
+}
+
+
+def shortened(operation: dict) -> dict:
+    """The operation with a short summary, its long one opening the description."""
+    short = SUMMARIES.get(operation.get("operationId"))
+    if short is None:
+        return operation
+    summary = operation.get("summary", "").strip()
+    description = operation.get("description", "").strip()
+    # A description that repeats the summary's start adds nothing
+    if description and not summary.startswith(description):
+        summary = f"{summary}\n\n{description}"
+    return {**operation, "summary": short, "description": summary}
 
 
 def tag_of(path: str) -> str | None:
@@ -277,6 +302,7 @@ def document(
         operation = copy.deepcopy(known.get((method, path)) or EXTRA.get((method, path)))
         if operation is None:
             operation = undescribed(app, method, path)
+        operation = shortened(operation)
         tag = tag_of(path)
         if tag:
             operation["tags"] = [tag]

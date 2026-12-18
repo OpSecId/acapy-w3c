@@ -150,3 +150,18 @@ def test_operations_are_tagged_with_their_service():
         "Authorization",
         "DID Resolution",
     ]
+
+
+def test_long_summaries_are_shortened_and_kept_in_the_description():
+    doc = openapi.document(make_app(), PUBLIC, oauth=False)
+    specification = openapi.operations()
+    shortened = {}
+    for path, item in doc["paths"].items():
+        for method, operation in item.items():
+            if operation.get("operationId") in openapi.SUMMARIES:
+                original = specification[(method, path)]["summary"].strip()
+                assert operation["description"].startswith(original)
+                shortened[operation["operationId"]] = operation["summary"]
+    assert shortened == openapi.SUMMARIES
+    invite = doc["paths"][openapi.EXCHANGE + "/invite-request/response"]["post"]
+    assert invite["description"].endswith("/interactions/{interactionId} endpoint.")
