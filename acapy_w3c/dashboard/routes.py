@@ -14,6 +14,8 @@ status list credentials, DID resolution), else ``read``, ``create`` or
 ``manage`` (see ``auth``).
 """
 
+import base64
+import hashlib
 import html
 import re
 from functools import lru_cache
@@ -55,9 +57,36 @@ FAVICON = (
 )
 
 
+# The page's light-mode accent (static/index.html --accent)
+DEFAULT_ACCENT = "#1d4ed8"
+
+
 def favicon(color: str) -> str:
     """The dashboard mark as a data: URL, in the given color."""
     return "data:image/svg+xml," + quote(FAVICON.format(c=color), safe="")
+
+
+def ui_content_security_policy(html: str, data_images: bool = False) -> str:
+    """A policy allowing only the page's own inline script and style, by hash.
+
+    With ``data_images``, ``data:`` images too (the page's inline favicon).
+    """
+
+    def hashes(tag: str) -> str:
+        blocks = re.findall(rf"<{tag}>(.*?)</{tag}>", html, re.S)
+        return " ".join(
+            "'sha256-"
+            + base64.b64encode(hashlib.sha256(block.encode()).digest()).decode()
+            + "'"
+            for block in blocks
+        )
+
+    images = "img-src data:; " if data_images else ""
+    return (
+        f"default-src 'none'; script-src {hashes('script')}; "
+        f"style-src {hashes('style')}; connect-src 'self'; {images}"
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
 
 
 def setting(config, name: str) -> str:
@@ -268,14 +297,12 @@ def render_page(title: str, tagline: str, accent: str | None) -> tuple[str, dict
         PAGE_FILE.read_text(encoding="utf-8")
         .replace("{{title}}", html.escape(title))
         .replace("{{tagline}}", html.escape(tagline))
-        .replace("{{favicon}}", favicon(accent or resolution.DEFAULT_ACCENT))
+        .replace("{{favicon}}", favicon(accent or DEFAULT_ACCENT))
         .replace("/*{{brand}}*/", brand)
     )
     headers = {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": resolution.ui_content_security_policy(
-            page, data_images=True
-        ),
+        "Content-Security-Policy": ui_content_security_policy(page, data_images=True),
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "Cache-Control": "no-store",
