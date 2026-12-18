@@ -448,8 +448,13 @@ Build from the repo root:
 
 ```sh
 docker build -f docker/Dockerfile -t acapy-w3c .
-docker run --rm -p 3000:3000 -p 3001:3001 -p 8080:8080 acapy-w3c
+docker run --rm -p 3001:3001 -p 8080:8080 -e ACAPY_ADMIN_API_KEY=... \
+  -e ACAPY_WALLET_NAME=acapy-w3c -e ACAPY_WALLET_KEY=... acapy-w3c
 ```
+
+`docker/default.yml` holds no secrets. The agent needs `ACAPY_ADMIN_API_KEY`
+(the admin API key), `ACAPY_WALLET_NAME` and `ACAPY_WALLET_KEY`. A wallet
+made by an earlier image is named `acapy-w3c`.
 
 `docker/vc-jose-cose.Dockerfile` builds the [VC JOSE COSE](#vc-jose-cose)
 command line instead:
