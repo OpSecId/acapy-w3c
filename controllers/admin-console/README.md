@@ -32,7 +32,7 @@ the agent's admin list endpoints (`/w3c/vcalm/*`).
 | `CONSOLE_ACCENT` | Brand color, `#rrggbb` | the page's blue |
 | `CONSOLE_GRANTS` | JSON object from a did:key to the scopes it may add, `create` and `manage` | `{}` |
 | `CONSOLE_ISSUER`, `CONSOLE_VERIFIER`, `CONSOLE_HOLDER`, `CONSOLE_STATUS` | The agent's instances the page works with | `status`, `default`, `default`, `default` |
-| `CONSOLE_IMPLEMENTATION` | The implementation's name in test-suite configurations | `acapy-w3c` |
+| `CONSOLE_IMPLEMENTATION` | The implementation's name in test-suite configurations | `CONSOLE_TITLE` if set, else `acapy-w3c` |
 | `CONSOLE_DB` | The SQLite file | `admin-console.db` |
 | `CONSOLE_SYNC_SECONDS` | Seconds between index syncs; `0` turns the sync off | `60` |
 

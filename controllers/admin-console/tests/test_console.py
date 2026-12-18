@@ -34,6 +34,17 @@ def test_settings_defaults():
         "default",
     )
     assert settings.client_id is None
+    assert settings.implementation == "acapy-w3c"
+
+
+def test_implementation_name_falls_back_to_the_title():
+    urls = {"AGENT_URL": "http://agent", "AGENT_ADMIN_URL": "http://admin"}
+    titled = Settings.from_env({**urls, "CONSOLE_TITLE": "Example Agent"})
+    assert titled.implementation == "Example Agent"
+    named = Settings.from_env(
+        {**urls, "CONSOLE_TITLE": "Example Agent", "CONSOLE_IMPLEMENTATION": "Other"}
+    )
+    assert named.implementation == "Other"
 
 
 def test_settings_read_grants_and_accent():
