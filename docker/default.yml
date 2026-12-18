@@ -2,21 +2,16 @@ label: acapy-w3c
 
 admin: [0.0.0.0, 3001]
 admin-insecure-mode: false
-admin-api-key: change-me
+# Admin API key: set ACAPY_ADMIN_API_KEY
 
-inbound-transport:
-  - [http, 0.0.0.0, 3000]
-outbound-transport: http
-endpoint:
-  - http://localhost:3000
+# The plugin does not use DIDComm
+no-transport: true
 
 no-ledger: true
 
-# Local wallet inside the container. The key is a placeholder for local
-# development; set your own for anything else.
+# Local wallet inside the container: set ACAPY_WALLET_NAME and
+# ACAPY_WALLET_KEY
 wallet-type: askar
-wallet-name: acapy-w3c
-wallet-key: change-me
 auto-provision: true
 
 plugin:
