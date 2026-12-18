@@ -283,6 +283,7 @@ header p { margin: 6px 0 0; color: var(--muted); }
   gap: 4px 16px; margin: 0; align-items: center; }
 .rows dt { color: var(--muted); font-size: 12.5px; }
 .rows dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.rows ul.suites { margin: 0; padding-left: 18px; }
 .plain { font: 12.5px var(--mono); }
 .problem { padding: 8px 12px; background: var(--sunken); border: 1px solid var(--border);
   border-left: 2px solid var(--err); border-radius: var(--radius-sm); }
@@ -950,22 +951,8 @@ async function viewImplementation() {
       stat('/interactions', count(interactions), 'interaction URLs'),
       stat('/credentials', count(credentials), 'stored credentials'),
       stat('/status-lists', count(lists), 'status lists')));
-  } else {
-    const signIn = el('button', {type: 'button', class: 'btn', text: 'Sign in'});
-    signIn.addEventListener('click', () => $('session').querySelector('input').focus());
-    blocks.push(panel('Public view', null, el('p', {class: 'note', text:
-      'This is the implementation as anyone sees it: its endpoints, DIDs and test-suite '
-      + 'configurations. Sign in with a did:key to see its workflows, interactions, '
-      + 'credentials and status lists.'}), el('div', {class: 'actions'}, signIn)));
   }
-  blocks.push(
-    jsonPanel('implementation', 'Implementation', VCALM, data,
-      rows([['name', data.name], ['agent URL', data.baseUrl], ['console URL', data.console],
-        ...Object.entries(data.issuers).map(([id, did]) => [`issuer ${id}`, did]),
-        ...(data.rootController ? [['root controller (zcap.controller)', data.rootController]] : []),
-        ...(data.oauth2 ? [['token endpoint', data.oauth2.tokenEndpoint],
-          ['client id', data.oauth2.clientId],
-          ['client secret', `environment variable ${data.oauth2.clientSecret}`]] : [])])));
+  blocks.push(summaryPanel(data));
   for(const suite of data.suites) {
     const roles = Object.entries(suite.implementation)
       .filter(([, value]) => Array.isArray(value))
@@ -977,7 +964,7 @@ async function viewImplementation() {
       + `# save localConfig.cjs here\n`
       + (suite.implementation.oauth2 ? `export ${suite.implementation.oauth2.clientSecret}=…\n` : '')
       + 'npm test';
-    blocks.push(jsonPanel(`suite-${suite.id}`, suite.title, repo, suite.implementation,
+    const card = jsonPanel(`suite-${suite.id}`, suite.title, repo, suite.implementation,
       suite.note && el('p', {class: 'note', text: suite.note}),
       roles.length ? el('dl', {class: 'rows'}, roles.map(([role, node]) =>
         [el('dt', {text: role}), el('dd', {}, node)])) : el('p', {class: 'empty',
@@ -986,10 +973,46 @@ async function viewImplementation() {
         copyButton(suite.localConfig, {title: 'Copy localConfig.cjs'}),
         el('pre', {text: suite.localConfig}))),
       section('Run', null, el('div', {class: 'json-view'},
-        copyButton(steps, {title: 'Copy commands'}), el('pre', {text: steps})))));
+        copyButton(steps, {title: 'Copy commands'}), el('pre', {text: steps}))));
+    card.id = `suite-${suite.id}`;
+    blocks.push(card);
   }
   blocks.push(apiPanel());
   return blocks;
+}
+
+// The landing summary: what the implementation is and where to start
+function summaryPanel(data) {
+  const entries = [['name', copyable(data.name)],
+    ['agent', el('span', {class: 'value'}, copyable(data.baseUrl),
+      link(`${data.baseUrl}/docs`, 'API docs'))]];
+  if(data.rootController) {
+    entries.push(['root controller', copyable(data.rootController, {max: 60})]);
+  }
+  if(data.oauth2) {
+    entries.push(['token endpoint', copyable(data.oauth2.tokenEndpoint)],
+      ['client id', copyable(data.oauth2.clientId)],
+      ['client secret', el('span', {class: 'plain',
+        text: `environment variable ${data.oauth2.clientSecret}`})]);
+  }
+  const suites = data.suites.map(suite => {
+    const anchor = el('a', {href: `#suite-${suite.id}`, text: suite.title});
+    anchor.addEventListener('click', event => {
+      event.preventDefault();
+      document.getElementById(`suite-${suite.id}`)?.scrollIntoView({behavior: 'smooth'});
+    });
+    return el('li', {}, anchor);
+  });
+  entries.push(['test suites', el('ul', {class: 'suites'}, suites)]);
+  const body = [el('dl', {class: 'rows'}, entries.map(([key, node]) =>
+    [el('dt', {text: key}), el('dd', {}, node)]))];
+  if(!session.did) {
+    const signIn = el('button', {type: 'button', class: 'btn', text: 'Sign in'});
+    signIn.addEventListener('click', () => $('session').querySelector('input').focus());
+    body.push(el('p', {class: 'note', text: 'Sign in with a did:key to see its records.'}),
+      el('div', {class: 'actions'}, signIn));
+  }
+  return panel('Summary', VCALM, ...body);
 }
 
 function apiPanel() {
