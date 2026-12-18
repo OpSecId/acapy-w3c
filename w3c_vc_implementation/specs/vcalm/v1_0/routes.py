@@ -17,7 +17,7 @@ The OAuth 2.0 token endpoint is ``/oauth2/token``.
 from aiohttp import web
 
 from . import openapi
-from .auth import oauth2
+from .auth import middleware, oauth2
 from .services import holder, issuer, status, verifier, workflow
 
 ISSUER = "/issuers/{issuerId}"
@@ -30,7 +30,7 @@ EXCHANGE = WORKFLOW + "/exchanges/{localExchangeId}"
 
 def register(app: web.Application) -> None:
     """Add the VCALM routes, and the OAuth 2.0 check, to the public server's app."""
-    app.middlewares.append(oauth2.middleware)
+    app.middlewares.append(middleware.middleware)
     app.add_routes(
         [
             # 2.4 Authorization: OAuth 2.0 (client credentials)

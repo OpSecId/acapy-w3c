@@ -256,18 +256,9 @@ def challenge(status: int, error: str, description: str) -> web.Response:
     return response
 
 
-@web.middleware
-async def middleware(request: web.Request, handler):
-    """Require a Bearer token where the configuration asks for one."""
-    if not settings(request).get("required") or not needs_token(request):
-        return await handler(request)
+async def check_token(request: web.Request) -> web.Response | None:
+    """Check the request's Bearer token: an error response, or None if allowed."""
     header = request.headers.get("Authorization", "")
-    if not header.lower().startswith("bearer "):
-        # RFC 6750 3.1: a request without authentication information gets
-        # no error code
-        response = challenge(401, "invalid_request", "a Bearer token is required")
-        response.headers["WWW-Authenticate"] = "Bearer"
-        return response
     record = await http.store(request).get(TOKENS, digest(header[7:].strip()))
     if record is None or record["expires"] <= time.time():
         return challenge(401, "invalid_token", "the access token is not valid")
@@ -278,4 +269,4 @@ async def middleware(request: web.Request, handler):
         return challenge(
             403, "insufficient_scope", "the token's scope does not allow this"
         )
-    return await handler(request)
+    return None

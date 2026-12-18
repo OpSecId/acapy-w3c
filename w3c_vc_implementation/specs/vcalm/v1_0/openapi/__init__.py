@@ -28,13 +28,14 @@ import yaml
 from aiohttp import web
 
 from .. import http
-from ..auth import oauth2
+from ..auth import middleware, oauth2, zcap
 
 SPEC_DIR = Path(__file__).parent / "spec"
 SPEC_FILE = SPEC_DIR / "oas.yaml"
 DOCUMENT_PATH = "/openapi.json"
 DOCS_PATH = "/docs"
 SECURITY_SCHEME = "oAuth2"
+ZCAP_SCHEME = "zCap"
 
 
 def instance(name: str, description: str) -> dict:
@@ -236,13 +237,18 @@ def route_paths(app: web.Application) -> list[tuple[str, str]]:
 
 
 def document(
-    app: web.Application, public_url: str, oauth: bool, required: bool = False
+    app: web.Application,
+    public_url: str,
+    oauth: bool,
+    required: bool = False,
+    zcaps: bool = False,
 ) -> dict:
     """The OpenAPI document for the app's routes.
 
-    With ``oauth`` (OAuth 2.0 clients configured), the operations that need a
-    token when tokens are ``required`` name the client credentials scheme; it
-    is optional for them when tokens are not required.
+    With ``oauth`` (OAuth 2.0 clients configured) or ``zcaps`` (a capability
+    controller configured), the operations that need authorization when it
+    is ``required`` name those schemes; authorization is optional for them
+    when it is not required.
     """
     spec = specification()
     known = operations()
@@ -251,9 +257,10 @@ def document(
         operation = copy.deepcopy(known.get((method, path)) or EXTRA.get((method, path)))
         if operation is None:
             operation = undescribed(app, method, path)
-        if oauth and oauth2.protects(method.upper(), path):
-            scheme = {SECURITY_SCHEME: []}
-            operation["security"] = [scheme] if required else [scheme, {}]
+        schemes = [{SECURITY_SCHEME: []}] if oauth else []
+        schemes += [{ZCAP_SCHEME: []}] if zcaps else []
+        if schemes and oauth2.protects(method.upper(), path):
+            operation["security"] = schemes if required else [*schemes, {}]
         else:
             operation["security"] = []
         paths.setdefault(path, {})[method] = operation
@@ -262,24 +269,34 @@ def document(
         for key, value in spec["components"].items()
         if key != "securitySchemes"
     }
-    if oauth:
-        components["securitySchemes"] = {
-            SECURITY_SCHEME: {
-                "type": "oauth2",
-                "description": "VCALM 2.4: OAuth 2.0 client credentials. A scope "
-                "read:<path> or write:<path> allows reading or writing under the "
-                "path, for example write:/issuers/rdfc.",
-                "flows": {
-                    "clientCredentials": {
-                        "tokenUrl": public_url + "/oauth2/token",
-                        "scopes": {
-                            "read:/": "Read anything",
-                            "write:/": "Write anything",
-                        },
-                    }
-                },
-            }
+    security_schemes = {}
+    if zcaps:
+        security_schemes[ZCAP_SCHEME] = {
+            "type": "http",
+            "scheme": "signature",
+            "description": "VCALM 2.4: an authorization capability invoked with "
+            "an HTTP signature and a Capability-Invocation header. Each "
+            "instance's root capability is urn:zcap:root:<instance URL>. "
+            "Swagger UI cannot sign requests; use a ZCAP client.",
         }
+    if oauth:
+        security_schemes[SECURITY_SCHEME] = {
+            "type": "oauth2",
+            "description": "VCALM 2.4: OAuth 2.0 client credentials. A scope "
+            "read:<path> or write:<path> allows reading or writing under the "
+            "path, for example write:/issuers/rdfc.",
+            "flows": {
+                "clientCredentials": {
+                    "tokenUrl": public_url + "/oauth2/token",
+                    "scopes": {
+                        "read:/": "Read anything",
+                        "write:/": "Write anything",
+                    },
+                }
+            },
+        }
+    if security_schemes:
+        components["securitySchemes"] = security_schemes
     info = dict(spec["info"])
     info["description"] = (
         f"{info.get('description', '').strip()}\n\nThe operations of this "
@@ -311,13 +328,13 @@ def undescribed(app: web.Application, method: str, path: str) -> dict:
 async def get_document(request: web.Request) -> web.Response:
     """GET /openapi.json: the OpenAPI document of this server."""
     config = http.config(request)
-    settings = oauth2.settings(request)
     return web.json_response(
         document(
             request.app,
             config.public_url,
-            oauth=bool(settings.get("clients")),
-            required=bool(settings.get("required")),
+            oauth=bool(oauth2.settings(request).get("clients")),
+            required=middleware.required(request),
+            zcaps=bool(zcap.settings(request).get("controller")),
         )
     )
 
