@@ -7,10 +7,9 @@ entries take the shape of those of w3c/vc-test-suite-implementations:
 each with an ``endpoint`` and ``tags`` that select the tests.
 
 The suites call the agent's public server directly; only the VCALM suite's
-``interactionUrl`` is the console's.
-
-The index does not say which issuer instances have a status service, so
-the status suites get no issuers from here yet.
+``interactionUrl`` is the console's. Instances come from the index of the
+agent's identifiers: issuers (with the status entries they add) and status
+instances.
 """
 
 import json
@@ -43,16 +42,17 @@ UNAUTHENTICATED = {
 
 
 def plain(issuers: list, suite: str | None = None) -> list:
-    """Issuers with one cryptosuite (``suite`` if named)."""
+    """Issuers without status entries, with one cryptosuite (``suite`` if named)."""
     return [
         issuer
         for issuer in issuers
-        if len(issuer.get("cryptosuites") or []) == 1
+        if not issuer.get("status")
+        and len(issuer.get("cryptosuites") or []) == 1
         and (suite is None or issuer["cryptosuites"][0] == suite)
     ]
 
 
-def entries(base: str, issuers: list, settings) -> dict:
+def entries(base: str, issuers: list, statuses: list, settings) -> dict:
     """Each suite's implementation entry (without ``name``)."""
     verifier = f"{base}/verifiers/{settings.verifier}"
 
@@ -100,8 +100,9 @@ def entries(base: str, issuers: list, settings) -> dict:
             }
         ],
     }
+    with_status = [i for i in issuers if i.get("status")]
     suites["vc-bitstring-status-list"] = {
-        "issuers": [],
+        "issuers": [issuer_entry(i, ["BitstringStatusList"]) for i in with_status],
         "verifiers": [
             {
                 "id": verifier,
@@ -110,11 +111,27 @@ def entries(base: str, issuers: list, settings) -> dict:
             }
         ],
     }
-    multi = [i for i in issuers if len(i.get("cryptosuites") or []) > 1][:1]
+    vcalm_issuers = [issuer_entry(i, ["VCALM"], path="") for i in with_status[:1]]
+    vcalm_issuers += [
+        issuer_entry(i, ["VCALM", "multiProofs"], path="")
+        for i in issuers
+        if len(i.get("cryptosuites") or []) > 1
+    ][:1]
+    status_entries = []
+    for status in statuses:
+        entry = {"endpoint": f"{base}/statuses/{status['instance']}", "tags": ["VCALM"]}
+        # The index-allocation context of the issuer whose entries it keeps
+        owner = next(
+            (i for i in with_status if i["status"].get("service") == status["instance"]),
+            None,
+        )
+        if owner is not None and owner["status"].get("indexAllocator"):
+            entry["options"] = {"indexAllocator": owner["status"]["indexAllocator"]}
+        status_entries.append(entry)
     suites["vcalm"] = {
-        "issuers": [issuer_entry(i, ["VCALM", "multiProofs"], path="") for i in multi],
+        "issuers": vcalm_issuers,
         "verifiers": [{"endpoint": verifier, "tags": ["VCALM"]}],
-        "status": [{"endpoint": f"{base}/statuses/{settings.status}", "tags": ["VCALM"]}],
+        "status": status_entries,
         "workflows": [
             {
                 "endpoint": base,
@@ -162,12 +179,10 @@ def build(request) -> dict:
     name = settings.implementation
     tenant = context.index(request).tenant
     storage = context.storage(request)
-    issuers = [
-        entry
-        for entry in storage.records(tenant, IDENTIFIERS)
-        if entry.get("role") == "issuer"
-    ]
-    suites = entries(base, issuers, settings)
+    identifiers = storage.records(tenant, IDENTIFIERS)
+    issuers = [entry for entry in identifiers if entry.get("role") == "issuer"]
+    statuses = [entry for entry in identifiers if entry.get("role") == "status"]
+    suites = entries(base, issuers, statuses, settings)
     oauth2 = oauth2_entry(base, settings)
     if oauth2:
         # The suites' shared implementation library sends a Bearer token to

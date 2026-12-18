@@ -9,6 +9,7 @@ from aiohttp_apispec import setup_aiohttp_apispec, validation_middleware
 
 from acapy_w3c import routes
 from acapy_w3c.common.store import Store
+from acapy_w3c.specs.vcalm.v1_0.instances import DEFAULT_INDEX_ALLOCATOR
 from acapy_w3c.specs.vcalm.v1_0.services import issuer, status
 from acapy_w3c.specs.vcalm.v1_0.workflows import exchanges
 
@@ -16,7 +17,7 @@ PUBLIC = "https://vcalm.example"
 API_KEY = "test-admin-key"
 
 
-async def make_profile():
+async def make_profile(**plugin):
     """An Askar profile whose settings name the public URL and an admin key."""
     return await create_test_profile(
         settings={
@@ -25,7 +26,7 @@ async def make_profile():
             "wallet.key": "5BngFuBpS4wjFfVFCtPqoix3ZXG2XR8XJ7qosUzMak7R",
             "wallet.key_derivation_method": "RAW",
             "admin.admin_api_key": API_KEY,
-            "plugin_config": {"acapy_w3c": {"base_url": PUBLIC}},
+            "plugin_config": {"acapy_w3c": {"base_url": PUBLIC, **plugin}},
         }
     )
 
@@ -215,12 +216,62 @@ async def test_lists_status_lists_by_instance(client, profile):
 
 async def test_lists_instance_identifiers(client):
     found = await get(client, "/identifiers")
-    assert {entry["role"] for entry in found} == {"issuer", "holder"}
+    assert [entry["role"] for entry in found][-2:] == ["status", "holder"]
     for entry in found:
         assert entry["id"].startswith("did:key:z")
-        assert entry["verificationMethod"].startswith(entry["id"] + "#")
+        if entry["role"] != "status":
+            assert entry["verificationMethod"].startswith(entry["id"] + "#")
     # The same keys on a second call
     assert await get(client, "/identifiers") == found
+
+
+async def test_identifiers_name_status_config_and_signers(client):
+    found = {(e["role"], e["instance"]): e for e in await get(client, "/identifiers")}
+    # The default status issuer adds revocation entries from status "default"
+    assert found[("issuer", "status")]["status"] == {
+        "service": "default",
+        "statusPurposes": ["revocation"],
+        "indexAllocator": DEFAULT_INDEX_ALLOCATOR,
+    }
+    assert "status" not in found[("issuer", "rdfc")]
+    signer = found[("status", "default")]
+    assert signer["issuer"] == "status"
+    assert signer["id"] == found[("issuer", "status")]["id"]
+
+
+async def test_identifiers_give_the_index_allocator():
+    allocator = "urn:uuid:5f0c8a3e-7d2b-4c61-9a4e-2b8f1d6c3e70"
+    profile = await make_profile(
+        issuers=[
+            {
+                "id": "listed",
+                "cryptosuites": ["eddsa-rdfc-2022"],
+                "status": {
+                    "service": "lists",
+                    "statusPurposes": ["revocation", "suspension"],
+                    "indexAllocator": allocator,
+                },
+            }
+        ],
+        statuses=[{"id": "lists", "issuer": "listed"}],
+    )
+    client = await open_client(profile)
+    try:
+        found = await get(client, "/identifiers")
+    finally:
+        await client.close()
+    issuer, status_entry = found[0], found[1]
+    assert issuer["status"] == {
+        "service": "lists",
+        "statusPurposes": ["revocation", "suspension"],
+        "indexAllocator": allocator,
+    }
+    assert status_entry == {
+        "id": issuer["id"],
+        "role": "status",
+        "instance": "lists",
+        "issuer": "listed",
+    }
 
 
 async def test_each_profile_sees_its_own_records(client, profile):
