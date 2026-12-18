@@ -29,7 +29,8 @@ The console:
   ``CONSOLE_STATUS``: the agent's instances the page works with. Defaults
   ``status``, ``default``, ``default``, ``default``.
 - ``CONSOLE_IMPLEMENTATION``: the implementation's name in test-suite
-  configurations. Default ``acapy-w3c``.
+  configurations. Default ``CONSOLE_TITLE`` when that is set, else
+  ``acapy-w3c``.
 - ``CONSOLE_DB``: path of the SQLite file. Default ``admin-console.db``.
 - ``CONSOLE_SYNC_SECONDS``: seconds between index syncs. Default ``60``.
 """
@@ -121,7 +122,9 @@ class Settings:
             verifier=env.get("CONSOLE_VERIFIER") or "default",
             holder=env.get("CONSOLE_HOLDER") or "default",
             status=env.get("CONSOLE_STATUS") or "default",
-            implementation=env.get("CONSOLE_IMPLEMENTATION") or "acapy-w3c",
+            implementation=env.get("CONSOLE_IMPLEMENTATION")
+            or env.get("CONSOLE_TITLE")
+            or "acapy-w3c",
             db_path=env.get("CONSOLE_DB") or "admin-console.db",
             sync_seconds=float(env.get("CONSOLE_SYNC_SECONDS", "60")),
         )
