@@ -7,6 +7,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from aries_askar import Key, KeyAlg
+from vcalm_instances import provision
 
 from w3c_vc_implementation.common import jsonld, multikey
 from w3c_vc_implementation.common.multikey import KeySigner
@@ -329,6 +330,7 @@ def test_label_maps():
 async def client():
     app = web.Application()
     routes.register(app)
+    await provision(app)
     async with TestClient(TestServer(app)) as client:
         yield client
 

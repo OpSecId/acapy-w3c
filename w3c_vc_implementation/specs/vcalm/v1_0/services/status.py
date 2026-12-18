@@ -27,9 +27,9 @@ from aiohttp import web
 
 from .....common.problems import ProblemError
 from ....vc_bitstring_status_list.v1_0 import algorithms
-from .. import http
+from .. import http, instances
 from ..http import BadRequest, handler, json_response
-from ..instances import issuer_instances, signer_for, status_instances
+from ..instances import signer_for
 
 LISTS = "status-list"
 LIST_CREDENTIALS = "status-list-credential"
@@ -57,10 +57,10 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def instance_of(request: web.Request, status_id: str | None = None):
+async def instance_of(request: web.Request, status_id: str | None = None):
     """The status instance named in the path (or given); 404 if there is none."""
     status_id = status_id or request.match_info["statusId"]
-    instance = status_instances(http.config(request).statuses).get(status_id)
+    instance = await instances.status(http.store(request), status_id)
     if instance is None:
         raise BadRequest("no such status instance", status=404, title="Not Found")
     return instance
@@ -121,7 +121,7 @@ async def list_credential(request: web.Request, instance, record: dict) -> dict:
     cached = await store.get(LIST_CREDENTIALS, name)
     if cached is not None and cached.get("version") == record["version"]:
         return cached["verifiableCredential"]
-    signing = issuer_instances(http.config(request).issuers).get(instance.issuer)
+    signing = await instances.issuer(store, instance.issuer)
     if signing is None:
         raise BadRequest(
             f"status instance {instance.id}: no issuer instance {instance.issuer!r}",
@@ -172,7 +172,7 @@ async def allocate(
     a new one. ``allocator`` names the index-allocation context (VCALM E.1
     indexAllocator); without one the default context is used.
     """
-    instance = instance_of(request, status_id)
+    instance = await instance_of(request, status_id)
     store = http.store(request)
     allocator = allocator or DEFAULT_ALLOCATOR
     allocator_key = f"{instance.id}/{allocator}/{purpose}"
@@ -223,7 +223,7 @@ async def local_list(request: web.Request, url: str):
     if ids is None:
         return None
     status_id, rest = ids
-    instance = status_instances(http.config(request).statuses).get(status_id)
+    instance = await instances.status(http.store(request), status_id)
     if instance is None:
         return None
     record = await http.store(request).get(LISTS, record_key(instance, rest))
@@ -240,7 +240,7 @@ async def create_status_list(request: web.Request) -> web.Response:
     Spec: E.1 Create Status List
     https://www.w3.org/TR/vcalm/#create-status-list
     """
-    instance = instance_of(request)
+    instance = await instance_of(request)
     body = await http.read_json(request)
     http.only_keys(body, CREATE_LIST_KEYS, "the request body")
     purpose = body.get("statusPurpose")
@@ -279,7 +279,7 @@ async def get_status_list(request: web.Request) -> web.Response:
     Spec: E.2 Get Status List
     https://www.w3.org/TR/vcalm/#get-status-list
     """
-    instance = instance_of(request)
+    instance = await instance_of(request)
     record = await http.store(request).get(
         LISTS, record_key(instance, request.match_info["id"])
     )
@@ -337,7 +337,7 @@ async def update_status(request: web.Request) -> web.Response:
     Spec: E.3 Update Status
     https://www.w3.org/TR/vcalm/#update-status
     """
-    instance = instance_of(request)
+    instance = await instance_of(request)
     body = await http.read_json(request)
     wanted = check_update(body)
     store = http.store(request)

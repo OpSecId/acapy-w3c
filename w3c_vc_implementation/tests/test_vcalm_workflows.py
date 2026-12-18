@@ -8,9 +8,10 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from jwcrypto import jwe, jwk
+from vcalm_instances import INDEX_ALLOCATOR as DEFAULT_INDEX_ALLOCATOR
+from vcalm_instances import provision
 
 from w3c_vc_implementation.specs.vcalm.v1_0 import routes
-from w3c_vc_implementation.specs.vcalm.v1_0.instances import DEFAULT_INDEX_ALLOCATOR
 from w3c_vc_implementation.specs.vcalm.v1_0.workflows import (
     encryption,
     presentation_request,
@@ -29,6 +30,7 @@ VC_V2 = "https://www.w3.org/ns/credentials/v2"
 async def client():
     app = web.Application()
     routes.register(app)
+    await provision(app)
     async with TestClient(TestServer(app)) as client:
         yield client
 

@@ -1,4 +1,7 @@
-"""VCALM records, listed on ACA-Py's admin API.
+"""VCALM instances and records on ACA-Py's admin API.
+
+Instances (``instances``) are created, listed and deleted here: VCALM
+defines no endpoints for them (2.3 Instances).
 
 VCALM defines no endpoints that list an implementation's workflows,
 exchanges, credentials or status lists: a coordinator keeps track of what it
@@ -24,8 +27,8 @@ from marshmallow import fields, validate
 
 from ....common.config import Config
 from ....common.server import CONFIG_KEY, PROFILE_KEY
-from . import http
-from .instances import holder_instances, issuer_instances, signer_for, status_instances
+from . import http, instances
+from .http import BadRequest, problem_response
 from .services import holder, issuer, status
 from .workflows import exchanges
 
@@ -228,50 +231,146 @@ async def list_identifiers(request: web.Request) -> web.Response:
     status list credentials; then holders.
     """
     view = plugin_view(request)
-    config = http.config(view)
     store = http.store(view)
     results = []
     issuer_dids = {}
-    for instance in sorted(issuer_instances(config.issuers).values(), key=lambda i: i.id):
-        did, signer = await signer_for(store, instance)
-        issuer_dids[instance.id] = did
-        entry = {
-            "id": did,
-            "role": "issuer",
-            "instance": instance.id,
-            "verificationMethod": signer.verification_method,
-            "cryptosuites": list(instance.cryptosuites),
-        }
-        if instance.status_service:
-            entry["status"] = {
-                "service": instance.status_service,
-                "statusPurposes": list(instance.status_purposes),
-            }
-            if instance.index_allocator:
-                entry["status"]["indexAllocator"] = instance.index_allocator
-        results.append(entry)
-    for status_instance in sorted(
-        status_instances(config.statuses).values(), key=lambda s: s.id
-    ):
-        results.append(
-            {
-                "id": issuer_dids.get(status_instance.issuer),
-                "role": "status",
-                "instance": status_instance.id,
-                "issuer": status_instance.issuer,
-            }
-        )
-    for holder_id in sorted(holder_instances(config.holders)):
-        did, signer = await holder.signer_for(view, holder_id)
-        results.append(
-            {
+    for entry in await instances.all_instances(store):
+        if entry["type"] == "issuer":
+            instance = instances.issuer_instance(entry)
+            did, signer = await instances.signer_for(store, instance)
+            issuer_dids[instance.id] = did
+            result = {
                 "id": did,
-                "role": "holder",
-                "instance": holder_id,
+                "role": "issuer",
+                "instance": instance.id,
                 "verificationMethod": signer.verification_method,
+                "cryptosuites": list(instance.cryptosuites),
             }
-        )
+            if instance.status_service:
+                result["status"] = {
+                    "service": instance.status_service,
+                    "statusPurposes": list(instance.status_purposes),
+                }
+                if instance.index_allocator:
+                    result["status"]["indexAllocator"] = instance.index_allocator
+            results.append(result)
+        elif entry["type"] == "status":
+            results.append(
+                {
+                    "id": issuer_dids.get(entry["issuer"]),
+                    "role": "status",
+                    "instance": entry["id"],
+                    "issuer": entry["issuer"],
+                }
+            )
+        elif entry["type"] == "holder":
+            did, signer = await holder.signer_for(view, entry["id"])
+            results.append(
+                {
+                    "id": did,
+                    "role": "holder",
+                    "instance": entry["id"],
+                    "verificationMethod": signer.verification_method,
+                }
+            )
     return page(request, results)
+
+
+# Instances
+
+
+PATHS = {
+    "issuer": "issuers",
+    "status": "statuses",
+    "holder": "holders",
+    "verifier": "verifiers",
+}
+
+
+def instance_view(view, entry: dict) -> dict:
+    """An instance as the admin API shows it: the entry and its public URL."""
+    base = http.config(view).public_url
+    kind = entry["type"]
+    url = (
+        f"{base}/workflows"
+        if kind == "workflows"
+        else f"{base}/{PATHS[kind]}/{entry['id']}"
+    )
+    return {**entry, "url": url}
+
+
+class InstanceMatchSchema(OpenAPISchema):
+    """The instance in the path."""
+
+    type = fields.Str(
+        required=True,
+        validate=validate.OneOf(instances.TYPES),
+        metadata={"description": "Instance type"},
+    )
+    id = fields.Str(required=True, metadata={"description": "Instance identifier"})
+
+
+@docs(
+    tags=[TAG],
+    summary="Create instances",
+    description=(
+        "The body is a list of instances, created together: each has a type "
+        "(issuer, status, holder, verifier or workflows), an id (except "
+        "workflows), an optional controller DID and the settings of its type. "
+        "See the plugin README."
+    ),
+)
+@response_schema(ResultsSchema(), 201, description="")
+@tenant_authentication
+async def create_instances(request: web.Request) -> web.Response:
+    """POST /w3c/vcalm/instances: create instances in the caller's wallet."""
+    view = plugin_view(request)
+    try:
+        body = await request.json()
+    except ValueError:
+        return problem_response(BadRequest("the body is not JSON"))
+    try:
+        created = await instances.create(http.store(view), body)
+    except BadRequest as error:
+        return problem_response(error)
+    return web.json_response(
+        {"results": [instance_view(view, entry) for entry in created]}, status=201
+    )
+
+
+@docs(tags=[TAG], summary="List instances")
+@querystring_schema(PageQuerySchema())
+@response_schema(ResultsSchema(), 200, description="")
+@tenant_authentication
+async def list_instances(request: web.Request) -> web.Response:
+    """GET /w3c/vcalm/instances: the instances, by type then id."""
+    view = plugin_view(request)
+    found = await instances.all_instances(http.store(view))
+    return page(request, [instance_view(view, entry) for entry in found])
+
+
+@docs(tags=[TAG], summary="Delete an instance")
+@match_info_schema(InstanceMatchSchema())
+@tenant_authentication
+async def delete_instance(request: web.Request) -> web.Response:
+    """DELETE /w3c/vcalm/instances/{type}/{id}: delete an instance (not its key)."""
+    return await deleted(request, request.match_info["type"], request.match_info["id"])
+
+
+@docs(tags=[TAG], summary="Delete the workflow service instance")
+@tenant_authentication
+async def delete_workflow_service(request: web.Request) -> web.Response:
+    """DELETE /w3c/vcalm/instances/workflows: delete the workflow service instance."""
+    return await deleted(request, "workflows", None)
+
+
+async def deleted(request: web.Request, kind: str, instance_id: str | None):
+    """Delete an instance: 204, or a problem."""
+    try:
+        await instances.delete(http.store(plugin_view(request)), kind, instance_id)
+    except BadRequest as error:
+        return problem_response(error)
+    return web.Response(status=204)
 
 
 async def register(app: web.Application) -> None:
@@ -287,6 +386,10 @@ async def register(app: web.Application) -> None:
             web.get(PREFIX + "/credentials", list_credentials, allow_head=False),
             web.get(PREFIX + "/status-lists", list_status_lists, allow_head=False),
             web.get(PREFIX + "/identifiers", list_identifiers, allow_head=False),
+            web.post(PREFIX + "/instances", create_instances),
+            web.get(PREFIX + "/instances", list_instances, allow_head=False),
+            web.delete(PREFIX + "/instances/workflows", delete_workflow_service),
+            web.delete(PREFIX + "/instances/{type}/{id}", delete_instance),
         ]
     )
 

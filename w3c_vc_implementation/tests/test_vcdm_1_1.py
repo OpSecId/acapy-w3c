@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from vcalm_instances import provision
 
 from w3c_vc_implementation.specs.vc_data_model import versions
 from w3c_vc_implementation.specs.vc_data_model.v1_1.validation import (
@@ -255,6 +256,7 @@ async def test_presented_v1_1_credential_needs_a_proof():
 async def client():
     app = web.Application()
     routes.register(app)
+    await provision(app)
     async with TestClient(TestServer(app)) as client:
         yield client
 

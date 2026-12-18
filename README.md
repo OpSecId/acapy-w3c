@@ -253,7 +253,8 @@ against the registry):
 `Ed25519Signature2020` (VC DI EdDSA, Appendix A) is the earlier suite whose
 proofs have their own type and no `cryptosuite`. It is registered by that
 proof type as well as by name, so an issuer instance can list it in
-`cryptosuites` (the default `ed25519-2020` instance does). When issuing, the
+`cryptosuites` (the `ed25519-2020` instance in the
+[example](#instances) does). When issuing, the
 `https://w3id.org/security/suites/ed25519-2020/v1` context is appended to a
 document whose contexts do not define the proof type (VC Data Integrity
 2.4.2 Context Injection). A verification method must be an
@@ -363,19 +364,62 @@ coordinator's part, not a service's: the
 [admin console](controllers/admin-console/README.md) serves them. The
 workflow service sends a step's callback to the URL the step names.
 
-Instances come from the plugin configuration (`issuers`, `statuses`,
-`holders`; see `common/config.py`). Each issuer and holder instance signs
-with its own key, kept in Askar, as a `did:key` DID. Holder keys are
-Ed25519. An issuer entry's `keyType` (`Ed25519`, `P-256` or `P-384`) sets
-its key; without one, it is the first key type all its cryptosuites accept
-(Ed25519 for EdDSA, P-256 for ECDSA).
+#### Instances
 
-The default issuer instances are `rdfc`, `jcs` and `multi` (EdDSA),
-`ecdsa-rdfc-p256`, `ecdsa-rdfc-p384`, `ecdsa-jcs-p256`, `ecdsa-jcs-p384`,
-`ecdsa-sd` (`ecdsa-sd-2023`, P-256) and `status`. An `ecdsa-sd-2023`
-instance issues a base proof and takes the `mandatoryPointers` option;
-other instances refuse it. Verifiers verify `ecdsa-sd-2023` derived proofs
-and refuse base proofs.
+Instances are kept in the wallet and created on the admin API; an agent has
+none until some are created, and a path to an instance that does not exist
+answers 404. `POST /w3c/vcalm/instances` takes a list of instances, created
+together; `GET /w3c/vcalm/instances` lists them with their public URLs, and
+`DELETE /w3c/vcalm/instances/{type}/{id}` (or `/workflows`) deletes one that
+no other instance uses. With multitenancy, the tenant's token selects the
+wallet.
+
+| `type` | Settings |
+|---|---|
+| `issuer` | `id`; `cryptosuites` (default `[eddsa-rdfc-2022]`); `keyType` (`Ed25519`, `P-256` or `P-384`; default the first key type all its cryptosuites accept: Ed25519 for EdDSA, P-256 for ECDSA); `status`: `service` (a status instance), `statusPurposes` (one BitstringStatusListEntry each) and `indexAllocator` (VCALM E.1) |
+| `status` | `id`; `issuer`, the issuer instance whose key signs its status list credentials |
+| `holder` | `id` |
+| `verifier` | `id` |
+| `workflows` | no `id` (the service is `/workflows`); `issuer`, the issuer instance its workflows issue with |
+
+Any instance may name a `controller` DID ([authorization](#authorization)
+below). Each issuer and holder instance signs with its own key, kept in
+Askar under its id, as a `did:key` DID; an instance deleted and created
+again with the same id keeps its DID. Holder keys are Ed25519. An
+`ecdsa-sd-2023` instance issues a base proof and takes the
+`mandatoryPointers` option; other instances refuse it. Verifiers verify
+`ecdsa-sd-2023` derived proofs and refuse base proofs.
+
+This request creates a set of instances that covers the W3C test suites:
+
+```sh
+curl -X POST http://localhost:3001/w3c/vcalm/instances \
+  -H "x-api-key: $ACAPY_ADMIN_API_KEY" -H 'Content-Type: application/json' -d '[
+  {"type": "issuer", "id": "rdfc", "cryptosuites": ["eddsa-rdfc-2022"]},
+  {"type": "issuer", "id": "jcs", "cryptosuites": ["eddsa-jcs-2022"]},
+  {"type": "issuer", "id": "multi", "cryptosuites": ["eddsa-rdfc-2022", "eddsa-jcs-2022"]},
+  {"type": "issuer", "id": "ecdsa-rdfc-p256", "cryptosuites": ["ecdsa-rdfc-2019"], "keyType": "P-256"},
+  {"type": "issuer", "id": "ecdsa-rdfc-p384", "cryptosuites": ["ecdsa-rdfc-2019"], "keyType": "P-384"},
+  {"type": "issuer", "id": "ecdsa-jcs-p256", "cryptosuites": ["ecdsa-jcs-2019"], "keyType": "P-256"},
+  {"type": "issuer", "id": "ecdsa-jcs-p384", "cryptosuites": ["ecdsa-jcs-2019"], "keyType": "P-384"},
+  {"type": "issuer", "id": "ecdsa-sd", "cryptosuites": ["ecdsa-sd-2023"], "keyType": "P-256"},
+  {"type": "issuer", "id": "ed25519-2020", "cryptosuites": ["Ed25519Signature2020"]},
+  {"type": "issuer", "id": "status", "cryptosuites": ["eddsa-rdfc-2022"],
+   "status": {"service": "default", "statusPurposes": ["revocation"],
+              "indexAllocator": "urn:uuid:5f0c8a3e-7d2b-4c61-9a4e-2b8f1d6c3e70"}},
+  {"type": "status", "id": "default", "issuer": "status"},
+  {"type": "holder", "id": "default"},
+  {"type": "verifier", "id": "default"},
+  {"type": "workflows", "issuer": "rdfc"}
+]'
+```
+
+In an existing wallet these ids give the issuer DIDs the plugin's former
+built-in instances had. The plugin config no longer has `issuers`,
+`statuses`, `holders` or `workflow_issuer`; an agent whose config still
+names them logs a warning and ignores them.
+
+#### Workflows
 
 Workflow steps support `createChallenge`, `verifiablePresentationRequest`
 (DIDAuthentication and QueryByExample queries), `presentationSchema`,
@@ -386,6 +430,8 @@ and `stepTemplate` (JSONata). The step field `acceptedEncryption:
 for it. It makes the request carry a P-256 key of the exchange, and the
 exchange decrypts the holder's JWE response. OID4VCI and OID4VP (`openId`)
 are not supported and are refused.
+
+#### Authorization
 
 Authorization (VCALM 2.4) is OAuth 2.0 with the client credentials grant:
 `POST /oauth2/token`, with metadata at
@@ -405,17 +451,16 @@ w3c-vc-implementation:
   zcap:
     required: true
     controller: did:key:z6Mk...   # controls every instance's root capability
-  issuers:
-    - id: rdfc
-      cryptosuites: [eddsa-rdfc-2022]
-      controller: did:key:z6Mk...  # this instance only (optional)
 ```
+
+An instance created with a `controller` has that DID as the controller of
+its root capability instead.
 
 | Setting | Description |
 |---|---|
 | `zcap.controller` | DID that controls the root capability of every instance without its own `controller` |
 | `zcap.required` | Refuse requests to protected endpoints without a Bearer token or a capability invocation |
-| `controller` on an `issuers`, `holders` or `statuses` entry | DID that controls that instance's root capability |
+| `controller` of an instance | DID that controls that instance's root capability |
 
 An instance's root capability is `urn:zcap:root:` followed by its
 percent-encoded URL under `vcalm.public_url`, for example
@@ -434,6 +479,8 @@ allow the request with 403.
 
 Without `oauth2.required` or `zcap.required` every endpoint is open, which
 suits a deployment behind an authorizing proxy.
+
+#### OpenAPI document
 
 `GET /openapi.json` serves an OpenAPI 3.0 document of the public server,
 and `GET /docs` serves Swagger UI for it; neither needs a token. Each VCALM

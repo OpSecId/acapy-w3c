@@ -18,7 +18,7 @@ from aiohttp import web
 
 from .....common.problems import PROOF_VERIFICATION_ERROR, problem
 from ....vc_data_model.v2_0 import verification
-from .. import http
+from .. import http, instances
 from ..http import BadRequest, handler, json_response
 
 CHALLENGES = "challenge"
@@ -35,6 +35,14 @@ VERIFY_CREDENTIAL_OPTIONS = {
 # VerifyPresentationOptions (oas.yaml), plus "checks"
 VERIFY_PRESENTATION_OPTIONS = {"challenge", "domain", "returnPresentation", "checks"}
 KNOWN_CHECKS = {"proof", "credentialStatus", "validFrom", "validUntil", "expiration"}
+
+
+async def instance_of(request: web.Request) -> str:
+    """The verifier instance id named in the path; 404 if there is none."""
+    verifier_id = request.match_info["verifierId"]
+    if await instances.find(http.store(request), "verifier", verifier_id) is None:
+        raise BadRequest("no such verifier instance", status=404, title="Not Found")
+    return verifier_id
 
 
 def check_options(options: dict) -> None:
@@ -114,6 +122,7 @@ async def verify_credential(request: web.Request) -> web.Response:
     Spec: 3.3.1 Verify Credential
     https://www.w3.org/TR/vcalm/#verify-credential
     """
+    await instance_of(request)
     body = await http.read_json(request)
     http.only_keys(body, {"verifiableCredential", "options"}, "the request body")
     if "verifiableCredential" not in body:
@@ -139,6 +148,7 @@ async def verify_presentation(request: web.Request) -> web.Response:
     Spec: 3.3.2 Verify Presentation
     https://www.w3.org/TR/vcalm/#verify-presentation
     """
+    await instance_of(request)
     body = await http.read_json(request)
     http.only_keys(
         body, {"verifiablePresentation", "presentation", "options"}, "the request body"
@@ -229,6 +239,7 @@ async def create_challenge(request: web.Request) -> web.Response:
     Spec: 3.3.3 Create Challenge
     https://www.w3.org/TR/vcalm/#create-challenge
     """
+    await instance_of(request)
     body = await http.read_json(request, allow_empty=True)
     # "Passing an empty body to this endpoint creates and returns a challenge"
     if body:

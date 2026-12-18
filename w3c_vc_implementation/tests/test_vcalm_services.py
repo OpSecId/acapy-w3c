@@ -3,6 +3,7 @@ import copy
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from vcalm_instances import provision
 
 from w3c_vc_implementation.specs.vcalm.v1_0 import routes
 
@@ -20,6 +21,7 @@ CREDENTIAL = {
 async def client():
     app = web.Application()
     routes.register(app)
+    await provision(app)
     async with TestClient(TestServer(app)) as client:
         yield client
 
@@ -115,3 +117,37 @@ async def test_challenges_and_presentations(client):
         json={"verifiablePresentation": {}, "options": {"unknown": 1}},
     )
     assert response.status == 400
+
+
+async def test_without_instances_every_service_is_not_found():
+    app = web.Application()
+    routes.register(app)
+    async with TestClient(TestServer(app)) as client:
+        for method, path in [
+            ("GET", "/issuers/rdfc"),
+            ("POST", "/issuers/rdfc/credentials/issue"),
+            ("POST", "/verifiers/default/credentials/verify"),
+            ("POST", "/verifiers/default/challenges"),
+            ("POST", "/holders/default/presentations"),
+            ("POST", "/statuses/default/status-lists"),
+            ("POST", "/workflows"),
+            ("GET", "/workflows/w1"),
+        ]:
+            response = await client.request(method, path, json={})
+            assert response.status == 404, (method, path, await response.text())
+            assert "no " in (await response.json())["detail"]
+
+
+def test_former_instance_settings_are_ignored_with_a_warning(caplog):
+    from acapy_agent.config.settings import Settings
+
+    from w3c_vc_implementation.common import config
+
+    config.WARNED.clear()
+    settings = Settings(
+        {"plugin_config": {"w3c-vc-implementation": {"issuers": [{"id": "rdfc"}]}}}
+    )
+    config.Config.from_settings(settings)
+    config.Config.from_settings(settings)
+    warnings = [r for r in caplog.records if "no longer read" in r.getMessage()]
+    assert len(warnings) == 1 and "issuers" in warnings[0].getMessage()

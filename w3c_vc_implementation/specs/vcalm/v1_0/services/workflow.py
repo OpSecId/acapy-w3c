@@ -8,12 +8,13 @@ The workflow service's endpoints. Exchanges, and how their steps run, are in
 """
 
 import copy
+import functools
 import uuid
 
 from aiohttp import web
 
 from ....vc_data_model.v2_0.validation import is_url
-from .. import http
+from .. import http, instances
 from ..http import BadRequest, handler, json_response
 from ..workflows.config import workflow_problems
 from ..workflows.exchanges import (
@@ -48,10 +49,25 @@ CLIENT_MESSAGE_KEYS = {
 INVITE_RESPONSE_KEYS = {"url", "purpose", "referenceId"}
 
 
+def needs_service(function):
+    """Answer 404 while the wallet has no workflow service instance."""
+
+    @functools.wraps(function)
+    async def run(request: web.Request) -> web.Response:
+        if await instances.find(http.store(request), "workflows") is None:
+            raise BadRequest(
+                "no workflow service instance", status=404, title="Not Found"
+            )
+        return await function(request)
+
+    return run
+
+
 # 3.6.1 Create Workflow, 3.6.2 Get Workflow Configuration
 
 
 @handler
+@needs_service
 async def create_workflow(request: web.Request) -> web.Response:
     """Create a workflow.
 
@@ -77,6 +93,7 @@ async def create_workflow(request: web.Request) -> web.Response:
 
 
 @handler
+@needs_service
 async def get_workflow(request: web.Request) -> web.Response:
     """Get a workflow's configuration.
 
@@ -91,6 +108,7 @@ async def get_workflow(request: web.Request) -> web.Response:
 
 
 @handler
+@needs_service
 async def create_exchange(request: web.Request) -> web.Response:
     """Create an exchange.
 
@@ -138,6 +156,7 @@ async def create_exchange(request: web.Request) -> web.Response:
 
 
 @handler
+@needs_service
 async def get_exchange_state(request: web.Request) -> web.Response:
     """Get an exchange's state.
 
@@ -155,6 +174,7 @@ async def get_exchange_state(request: web.Request) -> web.Response:
 
 
 @handler
+@needs_service
 async def get_exchange_protocols(request: web.Request) -> web.Response:
     """Get the protocols an exchange supports.
 
@@ -168,6 +188,7 @@ async def get_exchange_protocols(request: web.Request) -> web.Response:
 
 
 @handler
+@needs_service
 async def get_current_request(request: web.Request) -> web.Response:
     """Get the exchange's current verifiable presentation request.
 
@@ -191,6 +212,7 @@ async def get_current_request(request: web.Request) -> web.Response:
 
 
 @handler
+@needs_service
 async def participate(request: web.Request) -> web.Response:
     """Participate in an exchange.
 
@@ -228,6 +250,7 @@ async def participate(request: web.Request) -> web.Response:
 
 
 @handler
+@needs_service
 async def invite_request_response(request: web.Request) -> web.Response:
     """Receive the response to an invite request.
 

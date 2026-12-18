@@ -23,9 +23,9 @@ A step reached after a completed step runs at once when it asks for
 nothing, so a step that only issues delivers its credentials in the response
 to the presentation that unlocked it.
 
-Credentials are issued by the issuer instance named in the configuration
-(``workflow_issuer``); a credential template that leaves out the issuer gets
-that instance's DID.
+Credentials are issued by the issuer instance the workflow service instance
+names (its ``issuer``); a credential template that leaves out the issuer
+gets that instance's DID.
 """
 
 import asyncio
@@ -40,9 +40,9 @@ from jsonschema import Draft202012Validator
 from .....common.problems import ProblemError
 from ....vc_data_model.v2_0 import verification
 from ....vc_data_model.v2_0.validation import as_list
-from .. import http
+from .. import http, instances
 from ..http import BadRequest
-from ..instances import issuer_instances, signer_for
+from ..instances import signer_for
 from ..services import issuer
 from . import callbacks, encryption, templates
 from .config import find_template, step_problems
@@ -329,7 +329,7 @@ async def issue_from_template(request, workflow, exchange: dict, issue_request) 
     if not isinstance(rendered, dict):
         raise BadRequest("a credential template did not give a credential")
     http.only_keys(options, issuer.ISSUE_OPTIONS, "the template's options", option=True)
-    instance = workflow_issuer(request)
+    instance = await workflow_issuer(request)
     did, _ = await signer_for(http.store(request), instance)
     credential = copy.deepcopy(rendered)
     if credential.get("issuer") is None:
@@ -342,14 +342,14 @@ async def issue_from_template(request, workflow, exchange: dict, issue_request) 
         raise BadRequest(f"{error.name}: {error.detail}") from error
 
 
-def workflow_issuer(request: web.Request):
-    """The issuer instance workflows issue with."""
-    config = http.config(request)
-    instances = issuer_instances(config.issuers)
-    instance = instances.get(config.workflow_issuer)
+async def workflow_issuer(request: web.Request):
+    """The issuer instance workflows issue with (the workflow service's)."""
+    store = http.store(request)
+    service = await instances.find(store, "workflows")
+    instance = await instances.issuer(store, service["issuer"]) if service else None
     if instance is None:
         raise BadRequest(
-            f"the workflow issuer instance {config.workflow_issuer!r} is not configured",
+            "the workflow service has no issuer instance",
             status=500,
             title="Internal Server Error",
         )
