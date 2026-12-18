@@ -11,8 +11,9 @@ The console is a [VCALM](https://www.w3.org/TR/vcalm/) coordinator. It serves:
 - the W3C test suites' configuration for the agent (the Implementation tab).
 
 Test suites, holder wallets and verifiers call the agent's public server
-directly. The console calls the agent's VCALM API with its own OAuth 2.0
-token, and keeps an index of the agent's records in a SQLite file, read from
+directly. The console calls the agent's VCALM API as its root controller
+(see [Root controller](#root-controller)) or with its own OAuth 2.0 token,
+and keeps an index of the agent's records in a SQLite file, read from
 the agent's admin list endpoints (`/w3c/vcalm/*`).
 
 ## Settings
@@ -26,6 +27,7 @@ the agent's admin list endpoints (`/w3c/vcalm/*`).
 | `AGENT_TENANT_TOKEN` | With multitenancy, a tenant's token: the console indexes that tenant's wallet | none |
 | `AGENT_WALLET_ID`, `AGENT_WALLET_KEY` | With multitenancy, a tenant wallet to ask a token for | none |
 | `AGENT_CLIENT_ID`, `AGENT_CLIENT_SECRET` | An OAuth 2.0 client of the plugin's token endpoint | none (no token sent) |
+| `ROOT_CONTROLLER_SEED` | 32 characters, the Ed25519 seed of the console's root controller; the console then signs its VCALM calls instead of sending a token | none |
 | `CONSOLE_PUBLIC_URL` | The console's public URL, used in interaction URLs | `http://localhost:<PORT>` |
 | `HOST`, `PORT` | Where the console listens | `0.0.0.0`, `8000` |
 | `CONSOLE_TITLE`, `CONSOLE_TAGLINE` | Name and line shown on the page | `VCALM Admin Console`, `Coordinate a VCALM implementation` |
@@ -35,6 +37,26 @@ the agent's admin list endpoints (`/w3c/vcalm/*`).
 | `CONSOLE_IMPLEMENTATION` | The implementation's name in test-suite configurations | `CONSOLE_TITLE` if set, else `w3c-vc-implementation` |
 | `CONSOLE_DB` | The SQLite file | `admin-console.db` |
 | `CONSOLE_SYNC_SECONDS` | Seconds between index syncs; `0` turns the sync off | `60` |
+
+## Root controller
+
+With `ROOT_CONTROLLER_SEED` set, the console signs each call to an agent
+instance with the seed's key, invoking the instance's root capability
+(`urn:zcap:root:<instance URL>`), as the W3C test suites' ezcap client
+signs. The seed's 32 characters are the key's bytes, as with ACA-Py's
+`--seed`; generate it, for example with `openssl rand -hex 16`, and keep it
+secret. The console logs its did:key at startup and shows it on the
+Implementation tab. Set that DID as the agent's `zcap.controller`:
+
+```yaml
+w3c-vc-implementation:
+  zcap:
+    required: true
+    controller: did:key:z6Mk...
+```
+
+The agent's `vcalm.public_url` must match `AGENT_VCALM_PUBLIC_URL`: the
+signature names its host, and the root capability its URL.
 
 ## Sign-in
 

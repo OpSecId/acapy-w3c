@@ -948,6 +948,7 @@ async function viewImplementation() {
     jsonPanel('implementation', 'Implementation', VCALM, data,
       rows([['name', data.name], ['agent URL', data.baseUrl], ['console URL', data.console],
         ...Object.entries(data.issuers).map(([id, did]) => [`issuer ${id}`, did]),
+        ...(data.rootController ? [['root controller (zcap.controller)', data.rootController]] : []),
         ...(data.oauth2 ? [['token endpoint', data.oauth2.tokenEndpoint],
           ['client id', data.oauth2.clientId],
           ['client secret', `environment variable ${data.oauth2.clientSecret}`]] : [])])),

@@ -1,10 +1,16 @@
 """A fake w3c-vc-implementation agent: token, VCALM, admin list and multitenancy endpoints."""
 
 import base64
+import hashlib
 import json
-from urllib.parse import quote
+import re
+import time
+from urllib.parse import quote, urlsplit
 
+import base58
 from aiohttp import web
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 CLIENT = ("console", "client-secret")
 API_KEY = "admin-key"
@@ -37,14 +43,79 @@ class FakeAgent:
         self.credentials: dict[str, dict] = {}
         self.status_lists: dict[str, dict] = {}
         self.tenant_tokens: dict[str, str] = {}
+        # With a root controller DID, VCALM calls need a signed root invocation
+        self.root_did: str | None = None
+        self.public_url: str | None = None  # default: base
+        self.invocations: list[str] = []  # capability-invocation headers seen
 
     # Helpers
 
-    def authorized(self, request) -> bool:
+    async def authorized(self, request) -> bool:
+        if self.root_did:
+            return await self.invoked(request)
         if not self.require_token:
             return True
         header = request.headers.get("Authorization", "")
         return header.startswith("Bearer ") and header[7:] in self.valid_tokens
+
+    async def invoked(self, request) -> bool:
+        """Verify a root capability invocation (as the plugin's zcap check)."""
+        public = self.public_url or self.base
+        header = request.headers.get("Authorization", "")
+        if not header.startswith("Signature "):
+            return False
+        params = dict(re.findall(r'([A-Za-z]+)="([^"]*)"', header))
+        names = params["headers"].split()
+        required = [
+            "(key-id)",
+            "(created)",
+            "(expires)",
+            "(request-target)",
+            "host",
+            "capability-invocation",
+        ]
+        if request.body_exists:
+            required += ["content-type", "digest"]
+            body = await request.read()
+            digest = (
+                base64.urlsafe_b64encode(b"\x12\x20" + hashlib.sha256(body).digest())
+                .decode()
+                .rstrip("=")
+            )
+            if request.headers.get("Digest") != "mh=u" + digest:
+                return False
+        if any(name not in names for name in required):
+            return False
+        if request.headers.get("Host") != urlsplit(public).netloc:
+            return False
+        now = time.time()
+        if int(params["created"]) > now + 300 or int(params["expires"]) < now - 300:
+            return False
+        did, _, fragment = params["keyId"].partition("#")
+        if did != self.root_did or fragment != did[len("did:key:") :]:
+            return False
+        pseudo = {
+            "(key-id)": params["keyId"],
+            "(created)": params["created"],
+            "(expires)": params["expires"],
+            "(request-target)": f"{request.method.lower()} {request.raw_path}",
+        }
+        text = "\n".join(
+            f"{n}: {pseudo[n] if n in pseudo else request.headers[n]}" for n in names
+        )
+        public_key = Ed25519PublicKey.from_public_bytes(
+            base58.b58decode(fragment[1:])[2:]
+        )
+        try:
+            public_key.verify(base64.b64decode(params["signature"]), text.encode())
+        except InvalidSignature:
+            return False
+        match = re.match(r"/(issuers|verifiers|holders|statuses)/[^/]+", request.path)
+        target = public + (match.group(0) if match else "/workflows")
+        action = "read" if request.method == "GET" else "write"
+        invocation = request.headers.get("Capability-Invocation", "")
+        self.invocations.append(invocation)
+        return invocation == f'zcap id="urn:zcap:root:{q(target)}",action="{action}"'
 
     def admin_ok(self, request) -> bool:
         if request.headers.get("x-api-key") == API_KEY:
@@ -53,7 +124,7 @@ class FakeAgent:
         return header[7:] in self.tenant_tokens.values()
 
     async def record(self, request):
-        body = await request.json() if request.can_read_body else None
+        body = await request.json() if request.body_exists else None
         self.requests.append((request.method, request.path, body))
         return body
 
@@ -81,7 +152,7 @@ class FakeAgent:
 
     def vcalm(self, handler):
         async def run(request):
-            if not self.authorized(request):
+            if not await self.authorized(request):
                 return self.problem(401, "no token")
             return await handler(request)
 

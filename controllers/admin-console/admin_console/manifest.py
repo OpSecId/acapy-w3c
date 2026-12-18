@@ -202,6 +202,7 @@ def build(request) -> dict:
         "console": settings.base_url,
         "issuers": {entry["instance"]: entry["id"] for entry in issuers},
         "oauth2": oauth2,
+        "rootController": root.did if (root := context.agent(request).root) else None,
         "suites": [
             {
                 "id": suite,

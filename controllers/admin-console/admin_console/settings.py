@@ -15,6 +15,10 @@ The agent:
 - ``AGENT_CLIENT_ID`` and ``AGENT_CLIENT_SECRET``: an OAuth 2.0 client of
   the plugin's token endpoint, for the VCALM API. Without them the console
   sends no token.
+- ``ROOT_CONTROLLER_SEED``: 32 characters, the Ed25519 seed of the console's
+  root controller (as ACA-Py's ``--seed``). Its did:key goes in the agent's
+  ``zcap.controller``; the console then signs its VCALM calls with it,
+  invoking each instance's root capability, instead of sending a token.
 
 The console:
 
@@ -62,6 +66,7 @@ class Settings:
     wallet_key: str | None = None
     client_id: str | None = None
     client_secret: str | None = None
+    root_seed: str | None = field(default=None, repr=False)
     base_url: str = ""
     host: str = "0.0.0.0"
     port: int = 8000
@@ -101,6 +106,9 @@ class Settings:
             raise ValueError(
                 "set both AGENT_CLIENT_ID and AGENT_CLIENT_SECRET, or neither"
             )
+        root_seed = env.get("ROOT_CONTROLLER_SEED") or None
+        if root_seed is not None and len(root_seed.encode()) != 32:
+            raise ValueError("ROOT_CONTROLLER_SEED must be 32 characters")
         return cls(
             agent_url=url("AGENT_VCALM_URL", required=True),
             agent_admin_url=url("AGENT_ADMIN_URL", required=True),
@@ -111,6 +119,7 @@ class Settings:
             wallet_key=env.get("AGENT_WALLET_KEY") or None,
             client_id=env.get("AGENT_CLIENT_ID") or None,
             client_secret=env.get("AGENT_CLIENT_SECRET") or None,
+            root_seed=root_seed,
             base_url=url("CONSOLE_PUBLIC_URL") or f"http://localhost:{port}",
             host=env.get("HOST", "0.0.0.0"),
             port=port,
