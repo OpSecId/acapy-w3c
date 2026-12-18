@@ -16,6 +16,7 @@ The OAuth 2.0 token endpoint is ``/oauth2/token``.
 
 from aiohttp import web
 
+from . import openapi
 from .auth import oauth2
 from .services import holder, issuer, status, verifier, workflow
 
@@ -88,3 +89,5 @@ def register(app: web.Application) -> None:
             web.post(STATUS + "/credentials/status", status.update_status),
         ]
     )
+    # The OpenAPI document of the server, and Swagger UI
+    openapi.register(app)

@@ -14,6 +14,7 @@ dependencies = [
     "jwcrypto>=1.5",
     "pydantic>=2.11,<3",
     "pyld>=3.3.0",
+    "pyyaml>=6",
     "rfc8785>=0.1.4",
 ]
 
