@@ -21,8 +21,8 @@ Overview) needs a Bearer token (RFC 6750 2.1) whose scope allows it: GET is
 read, other methods are write. The audience given when the token was
 requested, an instance URL, pins the token to that instance; scope paths
 are then relative to it. Endpoints anyone may call (taking part in an
-exchange, its protocols and request, invite responses, interaction URLs,
-status list credentials, callbacks) stay open.
+exchange, its protocols and request, invite responses, status list
+credentials) stay open.
 
 Configuration (``oauth2`` in the plugin section)::
 
@@ -57,13 +57,9 @@ OPEN = [
     ("POST", re.compile(r"/workflows/[^/]+/exchanges/[^/]+")),
     ("GET", re.compile(r"/workflows/[^/]+/exchanges/[^/]+/(protocols|request)")),
     ("POST", re.compile(r"/workflows/[^/]+/exchanges/[^/]+/invite-request/response")),
-    ("GET", re.compile(r"/interactions/[^/]+")),
-    ("POST", re.compile(r"/callbacks/[^/]+")),
 ]
 # Path prefixes of the VCALM services this check covers
-PROTECTED = re.compile(
-    r"/(issuers|verifiers|holders|statuses|workflows|interactions)(/|$)"
-)
+PROTECTED = re.compile(r"/(issuers|verifiers|holders|statuses|workflows)(/|$)")
 
 
 def settings(request: web.Request) -> dict:
@@ -153,10 +149,7 @@ async def token(request: web.Request) -> web.Response:
         return token_error("invalid_scope", "a requested scope is not allowed")
     audience = form.get("audience") or None
     config = http.config(request)
-    servers = [config.server_url, config.dashboard_url]
-    if audience is not None and not any(
-        url and audience.startswith(url + "/") for url in servers
-    ):
+    if audience is not None and not audience.startswith(config.public_url + "/"):
         return token_error("invalid_target", "audience is not a URL of this server")
     lifetime = int(settings(request).get("token_lifetime", DEFAULT_LIFETIME))
     access_token = secrets.token_urlsafe(32)

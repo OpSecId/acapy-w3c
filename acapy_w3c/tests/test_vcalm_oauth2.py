@@ -126,4 +126,3 @@ async def test_open_endpoints_need_no_token(client):
     assert (await client.get(exchange_path + "/protocols")).status == 200
     assert (await client.get(exchange_path + "/request")).status == 200
     assert (await client.post(exchange_path, json={})).status == 200
-    assert (await client.get("/interactions/none?iuv=1")).status == 404
