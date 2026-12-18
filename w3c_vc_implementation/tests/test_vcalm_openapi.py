@@ -123,3 +123,30 @@ async def test_document_and_docs_are_served_without_a_token(client):
     assert "swagger-ui-bundle.js" in await response.text()
     response = await client.get("/docs/static/swagger-ui-bundle.js")
     assert response.status == 200
+
+
+def test_operations_are_tagged_with_their_service():
+    doc = openapi.document(make_app(), PUBLIC, oauth=False)
+    expected = {
+        "/issuers/": "Issuer",
+        "/statuses/": "Status",
+        "/verifiers/": "Verifier",
+        "/holders/": "Holder",
+        "/workflows": "Workflows",
+        "/oauth2/": "Authorization",
+        "/.well-known/": "Authorization",
+        "/1.0/identifiers/": "DID Resolution",
+    }
+    for path, item in doc["paths"].items():
+        (tag,) = {name for prefix, name in expected.items() if path.startswith(prefix)}
+        for operation in item.values():
+            assert operation["tags"] == [tag], path
+    assert [tag["name"] for tag in doc["tags"]] == [
+        "Issuer",
+        "Status",
+        "Verifier",
+        "Holder",
+        "Workflows",
+        "Authorization",
+        "DID Resolution",
+    ]
