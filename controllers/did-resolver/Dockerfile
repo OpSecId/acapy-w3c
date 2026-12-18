@@ -17,5 +17,5 @@ ENV PATH="/usr/src/app/.venv/bin:$PATH" \
     PORT=8000
 EXPOSE 8000
 
-# AGENT_URL must be set, for example -e AGENT_URL=http://agent:8080
+# AGENT_VCALM_URL must be set, for example -e AGENT_VCALM_URL=http://agent:8080
 CMD ["did-resolver"]

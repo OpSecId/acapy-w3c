@@ -14,15 +14,18 @@ from .fake_agent import ALLOCATOR, jwt
 
 
 def test_settings_need_the_agent_urls():
-    with pytest.raises(ValueError, match="AGENT_URL"):
+    with pytest.raises(ValueError, match="AGENT_VCALM_URL"):
         Settings.from_env({"AGENT_ADMIN_URL": "http://admin"})
+    # AGENT_URL is not read
+    with pytest.raises(ValueError, match="AGENT_VCALM_URL"):
+        Settings.from_env({"AGENT_URL": "http://agent", "AGENT_ADMIN_URL": "http://a"})
     with pytest.raises(ValueError, match="AGENT_ADMIN_URL"):
-        Settings.from_env({"AGENT_URL": "http://agent"})
+        Settings.from_env({"AGENT_VCALM_URL": "http://agent"})
 
 
 def test_settings_defaults():
     settings = Settings.from_env(
-        {"AGENT_URL": "http://agent:8080/", "AGENT_ADMIN_URL": "http://agent:8031"}
+        {"AGENT_VCALM_URL": "http://agent:8080/", "AGENT_ADMIN_URL": "http://agent:8031"}
     )
     assert settings.agent_url == "http://agent:8080"
     assert settings.agent_public_url == "http://agent:8080"
@@ -37,8 +40,19 @@ def test_settings_defaults():
     assert settings.implementation == "w3c-vc-implementation"
 
 
+def test_settings_read_the_console_public_url():
+    urls = {"AGENT_VCALM_URL": "http://agent", "AGENT_ADMIN_URL": "http://admin"}
+    settings = Settings.from_env(
+        {**urls, "CONSOLE_PUBLIC_URL": "https://console.example/"}
+    )
+    assert settings.base_url == "https://console.example"
+    # BASE_URL is not read
+    settings = Settings.from_env({**urls, "BASE_URL": "https://console.example"})
+    assert settings.base_url == "http://localhost:8000"
+
+
 def test_implementation_name_falls_back_to_the_title():
-    urls = {"AGENT_URL": "http://agent", "AGENT_ADMIN_URL": "http://admin"}
+    urls = {"AGENT_VCALM_URL": "http://agent", "AGENT_ADMIN_URL": "http://admin"}
     titled = Settings.from_env({**urls, "CONSOLE_TITLE": "Example Agent"})
     assert titled.implementation == "Example Agent"
     named = Settings.from_env(
@@ -50,7 +64,7 @@ def test_implementation_name_falls_back_to_the_title():
 def test_settings_read_grants_and_accent():
     settings = Settings.from_env(
         {
-            "AGENT_URL": "http://agent",
+            "AGENT_VCALM_URL": "http://agent",
             "AGENT_ADMIN_URL": "http://admin",
             "CONSOLE_GRANTS": '{"did:key:z6Mk1": ["create", "root"]}',
             "CONSOLE_ACCENT": "#ABCDEF",
@@ -60,7 +74,7 @@ def test_settings_read_grants_and_accent():
     assert settings.accent == "#abcdef"
     assert (
         Settings.from_env(
-            {"AGENT_URL": "a", "AGENT_ADMIN_URL": "b", "CONSOLE_ACCENT": "blue"}
+            {"AGENT_VCALM_URL": "a", "AGENT_ADMIN_URL": "b", "CONSOLE_ACCENT": "blue"}
         ).accent
         is None
     )
@@ -69,7 +83,7 @@ def test_settings_read_grants_and_accent():
 def test_settings_need_both_client_values():
     with pytest.raises(ValueError, match="AGENT_CLIENT_SECRET"):
         Settings.from_env(
-            {"AGENT_URL": "a", "AGENT_ADMIN_URL": "b", "AGENT_CLIENT_ID": "c"}
+            {"AGENT_VCALM_URL": "a", "AGENT_ADMIN_URL": "b", "AGENT_CLIENT_ID": "c"}
         )
 
 

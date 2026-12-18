@@ -21,7 +21,7 @@ Environment variables:
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `AGENT_URL` | Base URL of the agent's public server (its `vcalm.port`), for example `http://localhost:8080` | required |
+| `AGENT_VCALM_URL` | Base URL of the agent's public server (its `vcalm.port`), for example `http://localhost:8080` | required |
 | `HOST`, `PORT` | Where the app listens | `0.0.0.0`, `8000` |
 | `RESOLVER_TITLE` | Name shown on the page and in the tab | `DID Resolver` |
 | `RESOLVER_TAGLINE` | Line under the name | `Resolve a DID and inspect the result` |
@@ -31,14 +31,14 @@ Environment variables:
 
 ```sh
 uv sync
-AGENT_URL=http://localhost:8080 uv run did-resolver
+AGENT_VCALM_URL=http://localhost:8080 uv run did-resolver
 ```
 
 With Docker, from this folder:
 
 ```sh
 docker build -t did-resolver .
-docker run --rm -p 8000:8000 -e AGENT_URL=http://host.docker.internal:8080 did-resolver
+docker run --rm -p 8000:8000 -e AGENT_VCALM_URL=http://host.docker.internal:8080 did-resolver
 ```
 
 ## Test

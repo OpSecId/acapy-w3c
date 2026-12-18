@@ -2,11 +2,11 @@
 
 The agent:
 
-- ``AGENT_URL``: base URL of the agent's public server (its
+- ``AGENT_VCALM_URL``: base URL of the agent's public server (its
   ``vcalm.port``), as the console reaches it. Required.
-- ``AGENT_PUBLIC_URL``: the same server's URL as the agent writes it into
-  records (its ``vcalm.base_url``), when it differs from ``AGENT_URL``, for
-  example behind a reverse proxy. Default ``AGENT_URL``.
+- ``AGENT_VCALM_PUBLIC_URL``: the same server's URL as the agent writes it into
+  records (its ``vcalm.public_url``), when it differs from ``AGENT_VCALM_URL``, for
+  example behind a reverse proxy. Default ``AGENT_VCALM_URL``.
 - ``AGENT_ADMIN_URL``: base URL of the agent's ACA-Py admin API. Required.
 - ``AGENT_ADMIN_API_KEY``: the admin API key, if the agent has one.
 - ``AGENT_TENANT_TOKEN``: with multitenancy, a tenant's token; the console
@@ -18,7 +18,7 @@ The agent:
 
 The console:
 
-- ``BASE_URL``: the console's public URL, used in interaction URLs and
+- ``CONSOLE_PUBLIC_URL``: the console's public URL, used in interaction URLs and
   callback URLs. Default ``http://localhost:<PORT>``.
 - ``HOST`` and ``PORT``: where it listens. Defaults ``0.0.0.0`` and ``8000``.
 - ``CONSOLE_TITLE``, ``CONSOLE_TAGLINE``: name and line shown on the page.
@@ -102,16 +102,16 @@ class Settings:
                 "set both AGENT_CLIENT_ID and AGENT_CLIENT_SECRET, or neither"
             )
         return cls(
-            agent_url=url("AGENT_URL", required=True),
+            agent_url=url("AGENT_VCALM_URL", required=True),
             agent_admin_url=url("AGENT_ADMIN_URL", required=True),
-            agent_public_url=url("AGENT_PUBLIC_URL"),
+            agent_public_url=url("AGENT_VCALM_PUBLIC_URL"),
             admin_api_key=env.get("AGENT_ADMIN_API_KEY") or None,
             tenant_token=env.get("AGENT_TENANT_TOKEN") or None,
             wallet_id=env.get("AGENT_WALLET_ID") or None,
             wallet_key=env.get("AGENT_WALLET_KEY") or None,
             client_id=env.get("AGENT_CLIENT_ID") or None,
             client_secret=env.get("AGENT_CLIENT_SECRET") or None,
-            base_url=url("BASE_URL") or f"http://localhost:{port}",
+            base_url=url("CONSOLE_PUBLIC_URL") or f"http://localhost:{port}",
             host=env.get("HOST", "0.0.0.0"),
             port=port,
             title=env.get("CONSOLE_TITLE", DEFAULT_TITLE),

@@ -17,5 +17,5 @@ ENV PATH="/usr/src/app/.venv/bin:$PATH" \
     PORT=8000
 EXPOSE 8000
 
-# AGENT_URL and AGENT_ADMIN_URL must be set; keep CONSOLE_DB on a volume
+# AGENT_VCALM_URL and AGENT_ADMIN_URL must be set; keep CONSOLE_DB on a volume
 CMD ["admin-console"]

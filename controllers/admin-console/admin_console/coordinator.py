@@ -61,7 +61,7 @@ def exchange_of(request: web.Request, url) -> tuple[str, str, str] | None:
     """The agent's URL and the ids of an exchange URL, or None.
 
     The agent's public exchange URL is accepted, and the console's page URL
-    of the same exchange (``<BASE_URL>/workflows/{w}/exchanges/{e}``).
+    of the same exchange (``<CONSOLE_PUBLIC_URL>/workflows/{w}/exchanges/{e}``).
     """
     if not isinstance(url, str):
         return None
