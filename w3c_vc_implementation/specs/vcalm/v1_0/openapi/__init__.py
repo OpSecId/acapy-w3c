@@ -12,7 +12,11 @@ can be provided at the end of a longer URL such as
 added. Routes the specification does not describe (the OAuth 2.0 endpoints,
 issuer descriptions, DID resolution) have short descriptions of their own.
 ``servers`` is the server's public URL. With OAuth 2.0 clients configured,
-the operations that need a token name a client credentials scheme.
+the operations that need a token name a client credentials scheme. Each
+operation is tagged with the service it belongs to (``TAGS``), in place of
+the specification's tags, which group operations by resource. A
+specification summary too long for Swagger UI's operation list is replaced
+by a short one (``SUMMARIES``) and kept at the start of the description.
 
 ``GET /docs`` serves Swagger UI for that document, from the Swagger UI files
 that ACA-Py's ``aiohttp_apispec`` dependency installs.
@@ -77,13 +81,57 @@ EXCHANGE_PARAMETERS = [
     {"$ref": "./components/parameters/path/LocalExchangeId.yml"},
 ]
 
+# The document's tags, in order: one per service, by the path prefix of its
+# operations
+TAGS = [
+    ("/issuers/", "Issuer", "Issue credentials and manage issued ones (VCALM 3.2)."),
+    ("/statuses/", "Status", "Status lists and status updates (VCALM Appendix E)."),
+    ("/verifiers/", "Verifier", "Verify credentials and presentations (VCALM 3.3)."),
+    ("/holders/", "Holder", "Derive credentials and create presentations (VCALM 3.5)."),
+    ("/workflows", "Workflows", "Workflows and their exchanges (VCALM 3.6)."),
+    ("/oauth2/", "Authorization", "OAuth 2.0 client credentials (VCALM 2.4)."),
+    ("/.well-known/oauth-authorization-server", "Authorization", None),
+    ("/1.0/identifiers/", "DID Resolution", "Resolve DIDs (DID Resolution 9.1)."),
+]
+
+
+# Short summaries for the specification's long ones, by operationId
+SUMMARIES = {
+    "getCredential": "Get a credential.",
+    "deleteCredential": "Delete a credential.",
+    "challenge": "Create a challenge.",
+    "participateInExchange": "Participate in an exchange.",
+    "receiveInvitationResponse": "Respond to an invite request.",
+}
+
+
+def shortened(operation: dict) -> dict:
+    """The operation with a short summary, its long one opening the description."""
+    short = SUMMARIES.get(operation.get("operationId"))
+    if short is None:
+        return operation
+    summary = operation.get("summary", "").strip()
+    description = operation.get("description", "").strip()
+    # A description that repeats the summary's start adds nothing
+    if description and not summary.startswith(description):
+        summary = f"{summary}\n\n{description}"
+    return {**operation, "summary": short, "description": summary}
+
+
+def tag_of(path: str) -> str | None:
+    """The tag of the service a path belongs to."""
+    for prefix, name, _ in TAGS:
+        if path.startswith(prefix):
+            return name
+    return None
+
+
 # Operations the specification does not describe: (method, path) -> operation
 EXTRA = {
     ("post", "/oauth2/token"): {
         "summary": "Issue an access token (OAuth 2.0 client credentials grant).",
         "description": "VCALM 2.4; RFC 6749 4.4. Form-encoded `grant_type`, "
         "`client_id`, `client_secret` and optional `scope`.",
-        "tags": ["Authorization"],
         "requestBody": {
             "content": {
                 "application/x-www-form-urlencoded": {
@@ -111,14 +159,12 @@ EXTRA = {
     },
     ("get", "/.well-known/oauth-authorization-server"): {
         "summary": "Authorization server metadata (RFC 8414).",
-        "tags": ["Authorization"],
         "responses": {"200": {"description": "The metadata."}},
     },
     ("get", "/issuers/{issuerId}"): {
         "summary": "Describe an issuer instance.",
         "description": "Administration endpoint (VCALM 2.3): the instance's DID, "
         "verification method and cryptosuites.",
-        "tags": ["Instances"],
         "parameters": [ISSUER[1]],
         "responses": {
             "200": {"description": "The issuer instance."},
@@ -130,7 +176,6 @@ EXTRA = {
         "description": "With `Accept: application/did-resolution` (or none) the "
         "full DID resolution result; with a DID document media type, the "
         "document alone.",
-        "tags": ["DID Resolution"],
         "parameters": [
             {
                 "in": "path",
@@ -257,6 +302,12 @@ def document(
         operation = copy.deepcopy(known.get((method, path)) or EXTRA.get((method, path)))
         if operation is None:
             operation = undescribed(app, method, path)
+        operation = shortened(operation)
+        tag = tag_of(path)
+        if tag:
+            operation["tags"] = [tag]
+        else:
+            operation.pop("tags", None)
         schemes = [{SECURITY_SCHEME: []}] if oauth else []
         schemes += [{ZCAP_SCHEME: []}] if zcaps else []
         if schemes and oauth2.protects(method.upper(), path):
@@ -307,6 +358,11 @@ def document(
         "openapi": spec["openapi"],
         "info": info,
         "servers": [{"url": public_url}],
+        "tags": [
+            {"name": name, "description": description}
+            for _, name, description in TAGS
+            if description
+        ],
         "paths": paths,
         "components": components,
     }

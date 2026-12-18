@@ -123,3 +123,45 @@ async def test_document_and_docs_are_served_without_a_token(client):
     assert "swagger-ui-bundle.js" in await response.text()
     response = await client.get("/docs/static/swagger-ui-bundle.js")
     assert response.status == 200
+
+
+def test_operations_are_tagged_with_their_service():
+    doc = openapi.document(make_app(), PUBLIC, oauth=False)
+    expected = {
+        "/issuers/": "Issuer",
+        "/statuses/": "Status",
+        "/verifiers/": "Verifier",
+        "/holders/": "Holder",
+        "/workflows": "Workflows",
+        "/oauth2/": "Authorization",
+        "/.well-known/": "Authorization",
+        "/1.0/identifiers/": "DID Resolution",
+    }
+    for path, item in doc["paths"].items():
+        (tag,) = {name for prefix, name in expected.items() if path.startswith(prefix)}
+        for operation in item.values():
+            assert operation["tags"] == [tag], path
+    assert [tag["name"] for tag in doc["tags"]] == [
+        "Issuer",
+        "Status",
+        "Verifier",
+        "Holder",
+        "Workflows",
+        "Authorization",
+        "DID Resolution",
+    ]
+
+
+def test_long_summaries_are_shortened_and_kept_in_the_description():
+    doc = openapi.document(make_app(), PUBLIC, oauth=False)
+    specification = openapi.operations()
+    shortened = {}
+    for path, item in doc["paths"].items():
+        for method, operation in item.items():
+            if operation.get("operationId") in openapi.SUMMARIES:
+                original = specification[(method, path)]["summary"].strip()
+                assert operation["description"].startswith(original)
+                shortened[operation["operationId"]] = operation["summary"]
+    assert shortened == openapi.SUMMARIES
+    invite = doc["paths"][openapi.EXCHANGE + "/invite-request/response"]["post"]
+    assert invite["description"].endswith("/interactions/{interactionId} endpoint.")
