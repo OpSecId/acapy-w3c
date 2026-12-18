@@ -186,7 +186,8 @@ w3c_vc_implementation/
                             selective_disclosure.py (3.7)
       cryptosuites/         mldsa44/65/87 _rdfc_2024.py, _jcs_2024.py (3.3)
     vc_forgery_defense/v1_0/        models.py, algorithms.py (5.1-5.3)
-    vcalm/v1_0/             routes.py, http.py (2.4), instances.py (2.3)
+    vcalm/v1_0/             routes.py, http.py (2.4), instances.py (2.3),
+                            openapi/ (OpenAPI document, Swagger UI)
       auth/                 oauth2.py (2.4)
       services/             issuer.py (3.2), verifier.py (3.3),
                             holder.py (3.5), workflow.py (3.6),
@@ -395,6 +396,17 @@ call stay open: taking part in an exchange, its protocols and request,
 invite responses and status list credentials.
 Without `oauth2.required` every endpoint is open, which suits a deployment
 behind an authorizing proxy. ZCAPs are not supported.
+
+`GET /openapi.json` serves an OpenAPI 3.0 document of the public server,
+and `GET /docs` serves Swagger UI for it; neither needs a token. Each VCALM
+operation in the document is the specification's own, copied from the
+VCALM repository (`specs/vcalm/v1_0/openapi/spec`, with its source commit
+and license), under the instance it belongs to. The OAuth 2.0 endpoints,
+`GET /issuers/{id}` and DID resolution have short descriptions of their
+own. `servers` is `vcalm.public_url`. With OAuth 2.0 clients configured,
+Swagger UI's Authorize button takes a client ID and secret and gets a token
+from `/oauth2/token`. Swagger UI's files come with ACA-Py (its
+`aiohttp_apispec` dependency); without them `/docs` is not served.
 
 ### JSON-LD
 

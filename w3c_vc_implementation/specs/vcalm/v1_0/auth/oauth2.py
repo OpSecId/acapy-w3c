@@ -203,11 +203,15 @@ async def metadata(request: web.Request) -> web.Response:
 
 def needs_token(request: web.Request) -> bool:
     """Whether the endpoint's expected caller must be authorized."""
-    path = request.path
+    return protects(request.method, request.path)
+
+
+def protects(method: str, path: str) -> bool:
+    """Whether this check covers a request with this method and path."""
     if not PROTECTED.match(path):
         return False
     return not any(
-        request.method == method and pattern.fullmatch(path) for method, pattern in OPEN
+        method == open_method and pattern.fullmatch(path) for open_method, pattern in OPEN
     )
 
 
