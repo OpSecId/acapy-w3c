@@ -172,8 +172,13 @@ def local_config(name: str, suite: str, entry: dict) -> str:
     )
 
 
-def build(request) -> dict:
-    """The implementation's endpoints, DIDs and suite configurations."""
+def build(request, public: bool = False) -> dict:
+    """The implementation's endpoints, DIDs and suite configurations.
+
+    The ``public`` view, for visitors without a session, describes the
+    implementation only: it leaves out the OAuth 2.0 client and the VCALM
+    suite's interaction URL, which comes from a live interaction record.
+    """
     settings = context.settings(request)
     base = settings.agent_public_url
     name = settings.implementation
@@ -183,7 +188,7 @@ def build(request) -> dict:
     issuers = [entry for entry in identifiers if entry.get("role") == "issuer"]
     statuses = [entry for entry in identifiers if entry.get("role") == "status"]
     suites = entries(base, issuers, statuses, settings)
-    oauth2 = oauth2_entry(base, settings)
+    oauth2 = None if public else oauth2_entry(base, settings)
     if oauth2:
         # The suites' shared implementation library sends a Bearer token to
         # every endpoint of an implementation with an oauth2 block
@@ -191,7 +196,7 @@ def build(request) -> dict:
             suite: entry if suite in UNAUTHENTICATED else {"oauth2": oauth2, **entry}
             for suite, entry in suites.items()
         }
-    interactions = storage.interactions(tenant)
+    interactions = [] if public else storage.interactions(tenant)
     if interactions:
         suites["vcalm"]["workflows"][0]["interactionUrl"] = interaction_url(
             request, interactions[0]["id"]

@@ -829,6 +829,10 @@ const listOrEmpty = (list, text) => list.length ? el('div', {class: 'items'}, li
 // ---- Session
 function renderSession() {
   const box = $('session');
+  // Without a session only the implementation is shown; records need one
+  for(const tab of $('tabs').querySelectorAll('a')) {
+    tab.hidden = !session.did && tab.getAttribute('href') !== '/';
+  }
   if(!session.did) {
     const input = el('input', {class: 'field', type: 'text', spellcheck: 'false',
       placeholder: 'did:key:z6Mk…', 'aria-label': 'did:key to sign in with'});
@@ -934,25 +938,34 @@ async function viewImplementation() {
       apiPanel()];
   }
   const data = result.data;
-  const [workflows, interactions, lists, credentials] = await Promise.all(
-    ['/workflows', '/interactions', '/status-lists', '/credentials'].map(path => api('GET', path)));
-  const count = r => r.ok && Array.isArray(r.data) ? String(r.data.length) : '–';
-  const stat = (href, value, label) => el('a', {class: 'stat', href, 'data-nav': ''},
-    el('b', {text: value}), el('span', {text: label}));
-  const blocks = [
-    el('div', {class: 'stats'},
+  const blocks = [];
+  if(session.did) {
+    const [workflows, interactions, lists, credentials] = await Promise.all(
+      ['/workflows', '/interactions', '/status-lists', '/credentials'].map(path => api('GET', path)));
+    const count = r => r.ok && Array.isArray(r.data) ? String(r.data.length) : '–';
+    const stat = (href, value, label) => el('a', {class: 'stat', href, 'data-nav': ''},
+      el('b', {text: value}), el('span', {text: label}));
+    blocks.push(el('div', {class: 'stats'},
       stat('/workflows', count(workflows), 'workflows'),
       stat('/interactions', count(interactions), 'interaction URLs'),
       stat('/credentials', count(credentials), 'stored credentials'),
-      stat('/status-lists', count(lists), 'status lists')),
+      stat('/status-lists', count(lists), 'status lists')));
+  } else {
+    const signIn = el('button', {type: 'button', class: 'btn', text: 'Sign in'});
+    signIn.addEventListener('click', () => $('session').querySelector('input').focus());
+    blocks.push(panel('Public view', null, el('p', {class: 'note', text:
+      'This is the implementation as anyone sees it: its endpoints, DIDs and test-suite '
+      + 'configurations. Sign in with a did:key to see its workflows, interactions, '
+      + 'credentials and status lists.'}), el('div', {class: 'actions'}, signIn)));
+  }
+  blocks.push(
     jsonPanel('implementation', 'Implementation', VCALM, data,
       rows([['name', data.name], ['agent URL', data.baseUrl], ['console URL', data.console],
         ...Object.entries(data.issuers).map(([id, did]) => [`issuer ${id}`, did]),
         ...(data.rootController ? [['root controller (zcap.controller)', data.rootController]] : []),
         ...(data.oauth2 ? [['token endpoint', data.oauth2.tokenEndpoint],
           ['client id', data.oauth2.clientId],
-          ['client secret', `environment variable ${data.oauth2.clientSecret}`]] : [])])),
-  ];
+          ['client secret', `environment variable ${data.oauth2.clientSecret}`]] : [])])));
   for(const suite of data.suites) {
     const roles = Object.entries(suite.implementation)
       .filter(([, value]) => Array.isArray(value))
