@@ -9,9 +9,9 @@ import logging
 from acapy_agent.config.injection_context import InjectionContext
 
 from ...vc_data_integrity.v1_0.algorithms import register
-from .ecdsa_jcs_2019 import EcdsaJcs2019
-from .ecdsa_rdfc_2019 import EcdsaRdfc2019
-from .ecdsa_sd_2023 import EcdsaSd2023
+from .cryptosuites.ecdsa_jcs_2019 import EcdsaJcs2019
+from .cryptosuites.ecdsa_rdfc_2019 import EcdsaRdfc2019
+from .cryptosuites.ecdsa_sd_2023 import EcdsaSd2023
 
 LOGGER = logging.getLogger(__name__)
 

@@ -19,18 +19,18 @@ import copy
 
 from aries_askar import AskarError, Key, KeyAlg
 
-from ....common import jsonld
-from ....common.problems import (
+from .....common import jsonld
+from .....common.problems import (
     INVALID_VERIFICATION_METHOD,
     PROOF_GENERATION_ERROR,
     PROOF_TRANSFORMATION_ERROR,
     PROOF_VERIFICATION_ERROR,
     ProblemError,
 )
-from ....common.verification_method import retrieve_verification_method
-from ...vc_data_integrity.v1_0.algorithms import is_datetime
-from ...vc_data_integrity.v1_0.models import CryptosuiteResult, Signer
-from .common import (
+from .....common.verification_method import retrieve_verification_method
+from ....vc_data_integrity.v1_0.algorithms import is_datetime
+from ....vc_data_integrity.v1_0.models import CryptosuiteResult, Signer
+from ..algorithms import (
     decode_proof_value,
     multibase_base58btc,
     proof_serialization,

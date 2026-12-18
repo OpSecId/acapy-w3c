@@ -10,13 +10,13 @@ from aries_askar import Key, KeyAlg
 from acapy_w3c.common import jsonld
 from acapy_w3c.common.problems import ProblemError
 from acapy_w3c.specs.vc_data_integrity.v1_0 import algorithms
-from acapy_w3c.specs.vc_di_eddsa.v1_0 import (
+from acapy_w3c.specs.vc_di_eddsa.v1_0.algorithms import Ed25519Signer
+from acapy_w3c.specs.vc_di_eddsa.v1_0.cryptosuites import (
     ed25519_signature_2020,
     eddsa_jcs_2022,
     eddsa_rdfc_2022,
 )
-from acapy_w3c.specs.vc_di_eddsa.v1_0.common import Ed25519Signer
-from acapy_w3c.specs.vc_di_eddsa.v1_0.ed25519_signature_2020 import (
+from acapy_w3c.specs.vc_di_eddsa.v1_0.cryptosuites.ed25519_signature_2020 import (
     Ed25519Signature2020,
     ed25519_verification_key_2020,
 )

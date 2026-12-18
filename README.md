@@ -155,17 +155,17 @@ acapy_w3c/
                             envelope.py (3.1.2, 3.2.2, 3.3.2),
                             key_discovery.py (4), keys.py (4.2),
                             validation.py (5.4), media_types.py (6.1)
-    vc_di_eddsa/v1_0/       common.py (3.1), eddsa_rdfc_2022.py (3.2),
-                            eddsa_jcs_2022.py (3.3),
+    vc_di_eddsa/v1_0/       algorithms.py (3.1)
+      cryptosuites/         eddsa_rdfc_2022.py (3.2), eddsa_jcs_2022.py (3.3),
                             ed25519_signature_2020.py (Appendix A)
-    vc_di_ecdsa/v1_0/       common.py (3.1), ecdsa_rdfc_2019.py (3.2),
-                            ecdsa_jcs_2019.py (3.3),
-                            selective_disclosure.py (3.4),
+    vc_di_ecdsa/v1_0/       algorithms.py (3.1), selective_disclosure.py (3.4)
+      cryptosuites/         ecdsa_rdfc_2019.py (3.2), ecdsa_jcs_2019.py (3.3),
                             ecdsa_sd_2023.py (3.5-3.6)
-    vc_di_bbs/v1_0/         common.py (3.1), bbs_2023.py (3.2-3.3)
-    vc_di_quantum_resistant/v1_0/   common.py (3.1-3.2), mldsa.py, slhdsa.py,
-                            falcon.py, sqisign.py (3.3-3.6),
+    vc_di_bbs/v1_0/         algorithms.py (3.1)
+      cryptosuites/         bbs_2023.py (3.2-3.3)
+    vc_di_quantum_resistant/v1_0/   algorithms.py (3.1-3.2),
                             selective_disclosure.py (3.7)
+      cryptosuites/         mldsa44/65/87 _rdfc_2024.py, _jcs_2024.py (3.3)
     vc_forgery_defense/v1_0/        models.py, algorithms.py (5.1-5.3)
     vcalm/v1_0/             routes.py, http.py (2.4), instances.py (2.3)
       auth/                 oauth2.py (2.4)
@@ -199,8 +199,10 @@ protocols.
 ### Cryptosuites
 
 Each cryptosuite specification is its own package under `specs/`, with its
-own version directories, for example `specs/vc_di_eddsa/v1_0/` with one
-module per cryptosuite (`eddsa_rdfc_2022.py`, `eddsa_jcs_2022.py`).
+own version directories, for example `specs/vc_di_eddsa/v1_0/`. Each
+version has a `cryptosuites/` folder with one module per cryptosuite
+(`cryptosuites/eddsa_rdfc_2022.py`, `cryptosuites/eddsa_jcs_2022.py`) and an
+`algorithms.py` with what its cryptosuites share.
 
 `vc_data_integrity` holds the cryptosuite interface (section 3,
 Cryptographic Suites) and a registry keyed by cryptosuite name. Each
@@ -209,22 +211,23 @@ imported. A specification that defines a cryptosuite of its own will do the
 same; for example, `vc_barcodes` for `ecdsa-xi-2023` (not implemented yet).
 
 Cryptosuite packages: `vc_di_eddsa`, `vc_di_ecdsa`, `vc_di_bbs` and
-`vc_di_quantum_resistant`. Each cryptosuite module sets `CRYPTOSUITE` (or
-`CRYPTOSUITES`) to the names it registers. Algorithms a specification
-shares between its cryptosuites go in `common.py`, or in
-`selective_disclosure.py` for the selective disclosure functions.
+`vc_di_quantum_resistant`. Each cryptosuite module sets `CRYPTOSUITE` to
+the name it registers (`ed25519_signature_2020.py` sets `PROOF_TYPE`, as
+that suite has no cryptosuite name). Algorithms a specification shares between its
+cryptosuites go in `algorithms.py`, or in `selective_disclosure.py` for the
+selective disclosure functions.
 
 Registered cryptosuites (`tests/test_di_registry.py` checks this table
 against the registry):
 
 | Cryptosuite | Proof type | Specification | Module | Key types | Selective disclosure |
 |---|---|---|---|---|---|
-| `eddsa-rdfc-2022` | `DataIntegrityProof` | VC DI EdDSA 3.2 | `vc_di_eddsa/v1_0/eddsa_rdfc_2022.py` | Ed25519 | no |
-| `eddsa-jcs-2022` | `DataIntegrityProof` | VC DI EdDSA 3.3 | `vc_di_eddsa/v1_0/eddsa_jcs_2022.py` | Ed25519 | no |
-| `Ed25519Signature2020` | `Ed25519Signature2020` | VC DI EdDSA Appendix A | `vc_di_eddsa/v1_0/ed25519_signature_2020.py` | Ed25519 | no |
-| `ecdsa-rdfc-2019` | `DataIntegrityProof` | VC DI ECDSA 3.2 | `vc_di_ecdsa/v1_0/ecdsa_rdfc_2019.py` | P-256, P-384 | no |
-| `ecdsa-jcs-2019` | `DataIntegrityProof` | VC DI ECDSA 3.3 | `vc_di_ecdsa/v1_0/ecdsa_jcs_2019.py` | P-256, P-384 | no |
-| `ecdsa-sd-2023` | `DataIntegrityProof` | VC DI ECDSA 3.5-3.6 | `vc_di_ecdsa/v1_0/ecdsa_sd_2023.py` | P-256 | yes |
+| `eddsa-rdfc-2022` | `DataIntegrityProof` | VC DI EdDSA 3.2 | `vc_di_eddsa/v1_0/cryptosuites/eddsa_rdfc_2022.py` | Ed25519 | no |
+| `eddsa-jcs-2022` | `DataIntegrityProof` | VC DI EdDSA 3.3 | `vc_di_eddsa/v1_0/cryptosuites/eddsa_jcs_2022.py` | Ed25519 | no |
+| `Ed25519Signature2020` | `Ed25519Signature2020` | VC DI EdDSA Appendix A | `vc_di_eddsa/v1_0/cryptosuites/ed25519_signature_2020.py` | Ed25519 | no |
+| `ecdsa-rdfc-2019` | `DataIntegrityProof` | VC DI ECDSA 3.2 | `vc_di_ecdsa/v1_0/cryptosuites/ecdsa_rdfc_2019.py` | P-256, P-384 | no |
+| `ecdsa-jcs-2019` | `DataIntegrityProof` | VC DI ECDSA 3.3 | `vc_di_ecdsa/v1_0/cryptosuites/ecdsa_jcs_2019.py` | P-256, P-384 | no |
+| `ecdsa-sd-2023` | `DataIntegrityProof` | VC DI ECDSA 3.5-3.6 | `vc_di_ecdsa/v1_0/cryptosuites/ecdsa_sd_2023.py` | P-256 | yes |
 
 `Ed25519Signature2020` (VC DI EdDSA, Appendix A) is the earlier suite whose
 proofs have their own type and no `cryptosuite`. It is registered by that
@@ -239,9 +242,11 @@ method can be expressed in that form or as `Multikey` (the did:key
 `Multikey`, so a did:key `Multikey` method is accepted as its
 `Ed25519VerificationKey2020` form.
 
-`vc_di_quantum_resistant` defines eleven cryptosuites in four signature
-families, so it has one module per family (`mldsa.py`, `slhdsa.py`,
-`falcon.py`, `sqisign.py`) rather than one per cryptosuite.
+`vc_di_quantum_resistant` has stubs for the ML-DSA cryptosuites only, one
+module each: `mldsa44` (the First Public Working Draft), `mldsa65` (the
+editor's draft only) and `mldsa87` (in the editor's draft's table inside an
+HTML comment, so not defined yet). The SLH-DSA, FALCON and SQIsign
+families are left out for now.
 
 `bbs-2023` uses the selective disclosure functions that VC DI ECDSA
 defines, in `vc_di_ecdsa/v1_0/selective_disclosure.py`.

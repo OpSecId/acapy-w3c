@@ -17,23 +17,23 @@ import cbor2
 from aries_askar import Key, KeyAlg
 from pyld.jsonld import JsonLdError
 
-from ....common import jsonld, multikey
-from ....common.problems import (
+from .....common import jsonld, multikey
+from .....common.problems import (
     DATA_LOSS_DETECTION_ERROR,
     PROOF_GENERATION_ERROR,
     PROOF_TRANSFORMATION_ERROR,
     PROOF_VERIFICATION_ERROR,
     ProblemError,
 )
-from ....common.verification_method import PublicKey
-from ...vc_data_integrity.v1_0.algorithms import is_datetime
-from ...vc_data_integrity.v1_0.models import (
+from .....common.verification_method import PublicKey
+from ....vc_data_integrity.v1_0.algorithms import is_datetime
+from ....vc_data_integrity.v1_0.models import (
     DATA_INTEGRITY_PROOF,
     CryptosuiteResult,
     Signer,
 )
-from . import selective_disclosure as sd
-from .common import retrieve_key, signer_key_type, verify_signature
+from .. import selective_disclosure as sd
+from ..algorithms import retrieve_key, signer_key_type, verify_signature
 from .ecdsa_rdfc_2019 import canonize
 
 CRYPTOSUITE = "ecdsa-sd-2023"

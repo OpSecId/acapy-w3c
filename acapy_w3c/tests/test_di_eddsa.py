@@ -7,8 +7,8 @@ import pytest
 from aries_askar import Key, KeyAlg
 
 from acapy_w3c.specs.vc_data_integrity.v1_0 import algorithms
-from acapy_w3c.specs.vc_di_eddsa.v1_0 import eddsa_jcs_2022, eddsa_rdfc_2022
-from acapy_w3c.specs.vc_di_eddsa.v1_0.common import Ed25519Signer, did_key
+from acapy_w3c.specs.vc_di_eddsa.v1_0.algorithms import Ed25519Signer, did_key
+from acapy_w3c.specs.vc_di_eddsa.v1_0.cryptosuites import eddsa_jcs_2022, eddsa_rdfc_2022
 
 VECTORS = Path(__file__).parent / "vectors" / "vc-di-eddsa"
 
