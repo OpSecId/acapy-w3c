@@ -60,6 +60,12 @@ signature names its host, and the root capability its URL.
 
 ## Sign-in
 
+Without a session the page is a public view of the implementation:
+`GET /implementation` gives its endpoints, issuer and status DIDs, root
+controller and test-suite configurations, without the OAuth 2.0 client or
+the VCALM suite's interaction URL. Records (workflows, interactions,
+credentials, status lists, identifiers) need a session.
+
 Signing in with a did:key gives read access. To add `create` or `manage`,
 ask for a challenge on the page, sign it with the DID's key and paste the
 signature. `CONSOLE_GRANTS` must grant the DID those scopes. To make a key

@@ -1,6 +1,7 @@
 """Tests of the admin console against a fake agent."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -101,8 +102,41 @@ async def test_browsers_get_the_page_with_its_policy(client):
 
 
 async def test_reads_need_a_session(client):
-    response = await client.get("/workflows")
-    assert response.status == 401
+    for path in (
+        "/workflows",
+        "/interactions",
+        "/credentials",
+        "/status-lists",
+        "/identifiers",
+    ):
+        response = await client.get(path, headers={"Accept": "application/json"})
+        assert response.status == 401, path
+
+
+async def test_the_implementation_is_public_without_live_records(fake, signed_in):
+    fake.workflows["w1"] = {"id": "w1"}
+    fake.add_exchange("w1", "x1")
+    await signed_in.post(
+        "/interactions", json={"exchange": f"{fake.base}/workflows/w1/exchanges/x1"}
+    )
+    await sync(signed_in)
+    full = await (await signed_in.get("/implementation")).json()
+    vcalm = {s["id"]: s for s in full["suites"]}["vcalm"]["implementation"]
+    assert full["oauth2"] and "interactionUrl" in vcalm["workflows"][0]
+    # A visitor without a session
+    signed_in.session.cookie_jar.clear()
+    response = await signed_in.get(
+        "/implementation", headers={"Accept": "application/json"}
+    )
+    assert response.status == 200
+    public = await response.json()
+    assert public["oauth2"] is None
+    assert public["baseUrl"] == fake.base and public["issuers"] == full["issuers"]
+    for suite in public["suites"]:
+        assert "oauth2" not in suite["implementation"]
+        assert "interactionUrl" not in json.dumps(suite)
+        assert "clientId" not in suite["localConfig"]
+    assert (await signed_in.get("/workflows")).status == 401
 
 
 async def test_sign_in_gives_read_only(client):

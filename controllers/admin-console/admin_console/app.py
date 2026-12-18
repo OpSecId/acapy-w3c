@@ -161,8 +161,11 @@ async def root(request: web.Request) -> web.Response:
 
 
 async def implementation(request: web.Request) -> web.Response:
-    """GET /implementation: the agent's endpoints, and each suite's configuration."""
-    return json_response(manifest.build(request))
+    """GET /implementation: the agent's endpoints, and each suite's configuration.
+
+    Open: without a session it is the public view (``manifest.build``).
+    """
+    return json_response(manifest.build(request, public=auth.session_of(request) is None))
 
 
 WORKFLOW = "/workflows/{localWorkflowId}"
@@ -177,7 +180,7 @@ ROUTES = [
     ("DELETE", "/session", auth.sign_out, "open"),
     ("POST", "/session/challenge", auth.create_challenge, "open"),
     ("POST", "/session/signature", auth.add_permissions, "open"),
-    ("GET", "/implementation", implementation, "read"),
+    ("GET", "/implementation", implementation, "open"),
     # Coordinator (VCALM 3.7, 3.6.8)
     ("GET", "/interactions", coordinator.list_interactions, "read"),
     ("POST", "/interactions", coordinator.create_interaction, "create"),
