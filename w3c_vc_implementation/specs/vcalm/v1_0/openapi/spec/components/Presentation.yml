@@ -1,0 +1,76 @@
+openapi: 3.0.0
+info:
+  version: "1.0.0"
+  title: Simple W3C Presentation Schema
+  description: This specifies a simplified W3C presentation schema sufficient for the purposes of VCALM.
+  license:
+    name: W3C Software and Document License
+    url: http://www.w3.org/Consortium/Legal/copyright-software.
+  contact:
+    name: GitHub Source Code
+    url: https://github.com/w3c/vcalm
+paths:
+components:
+  schemas:
+    PresentationDocument:
+      type: object
+      description: A JSON-LD Verifiable Presentation document.
+      properties:
+        "@context":
+          type: array
+          description: The JSON-LD context of the presentation.
+          items:
+            type: string
+        "type":
+          type: array
+          description: The JSON-LD type of the presentation.
+          items:
+            type: string
+    Presentation:
+      description: >
+        A JSON-LD presentation document used where the API expects an input
+        presentation to be created or processed, such as in
+        CreatePresentationRequest.presentation. The document MAY include an
+        embedded proof.
+      allOf:
+        - $ref: "#/components/schemas/PresentationDocument"
+      example:
+        {
+          "@context":
+            [
+                "https://www.w3.org/ns/credentials/v2",
+                "https://www.w3.org/ns/credentials/examples/v2",
+            ],
+          "holder": "did:example:123",
+          "type": "VerifiablePresentation",
+          "verifiableCredential":
+            [
+                "@context":
+                  [
+                      "https://www.w3.org/ns/credentials/v2",
+                      "https://www.w3.org/ns/credentials/examples/v2",
+                  ],
+                "id": "http://example.gov/credentials/3732",
+                "type": ["VerifiableCredential", "UniversityDegreeCredential"],
+                "issuer": "did:example:123",
+                "validFrom": "2020-03-16T22:37:26.544Z",
+                "credentialSubject":
+                  {
+                    "id": "did:example:123",
+                    "degree":
+                      {
+                        "type": "BachelorDegree",
+                        "name": "Bachelor of Science and Arts",
+                      },
+                  },
+                "proof":
+                  {
+                    "type": "DataIntegrityProof",
+                    "cryptosuite": "ecdsa-rdfc-2019",
+                    "created": "2020-04-02T18:28:08Z",
+                    "verificationMethod": "did:example:123#z6MksHh7qHWvybLg5QTPPdG2DgEjjduBDArV9EF9mRiRzMBN",
+                    "proofPurpose": "assertionMethod",
+                    "proofValue": "eyJhbGciOiJFZERTQSIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il19..YtqjEYnFENT7fNW-COD0HAACxeuQxPKAmp4nIl8jYAu__6IH2FpSxv81w-l5PvE1og50tS9tH8WyXMlXyo45CA",
+                  },
+            ],
+        }
