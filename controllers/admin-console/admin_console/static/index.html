@@ -421,6 +421,7 @@ a.item:hover { text-decoration: none; border-color: var(--accent-line); }
       <a href="https://www.w3.org/TR/vcalm/" target="_blank" rel="noopener">W3C VCALM</a>.</p>
     <nav class="tabs" id="tabs">
       <a href="/" data-nav>Implementation</a>
+      <a href="/test-suites" data-nav>Test suites</a>
       <a href="/workflows" data-nav>Workflows</a>
       <a href="/interactions" data-nav>Interactions</a>
       <a href="/credentials" data-nav>Credentials</a>
@@ -832,7 +833,7 @@ function renderSession() {
   const box = $('session');
   // Without a session only the implementation is shown; records need one
   for(const tab of $('tabs').querySelectorAll('a')) {
-    tab.hidden = !session.did && tab.getAttribute('href') !== '/';
+    tab.hidden = !session.did && !PUBLIC_TABS.includes(tab.getAttribute('href'));
   }
   if(!session.did) {
     const input = el('input', {class: 'field', type: 'text', spellcheck: 'false',
@@ -935,8 +936,7 @@ async function viewImplementation() {
   if(!result.ok) {
     return [panel('This implementation', VCALM, el('p', {class: 'note', text:
       'A VCALM implementation, its instances and the W3C test suites it runs. '
-      + 'Sign in with a did:key to read it; add create or manage by signing a challenge.'})),
-      apiPanel()];
+      + 'Sign in with a did:key to read it; add create or manage by signing a challenge.'}))];
   }
   const data = result.data;
   const blocks = [];
@@ -953,7 +953,17 @@ async function viewImplementation() {
       stat('/status-lists', count(lists), 'status lists')));
   }
   blocks.push(summaryPanel(data));
-  for(const suite of data.suites) {
+  return blocks;
+}
+
+// The test suites this implementation runs, with their configurations
+async function viewTestSuites() {
+  const result = await api('GET', '/implementation');
+  if(!result.ok) {
+    return [panel('Test suites', null, problemBox(result.data, result.status)), apiPanel()];
+  }
+  const blocks = [];
+  for(const suite of result.data.suites) {
     const roles = Object.entries(suite.implementation)
       .filter(([, value]) => Array.isArray(value))
       .flatMap(([role, entries]) => entries.map(entry => [role,
@@ -995,14 +1005,8 @@ function summaryPanel(data) {
       ['client secret', el('span', {class: 'plain',
         text: `environment variable ${data.oauth2.clientSecret}`})]);
   }
-  const suites = data.suites.map(suite => {
-    const anchor = el('a', {href: `#suite-${suite.id}`, text: suite.title});
-    anchor.addEventListener('click', event => {
-      event.preventDefault();
-      document.getElementById(`suite-${suite.id}`)?.scrollIntoView({behavior: 'smooth'});
-    });
-    return el('li', {}, anchor);
-  });
+  const suites = data.suites.map(suite => el('li', {},
+    el('a', {href: `/test-suites#suite-${suite.id}`, 'data-nav': '', text: suite.title})));
   entries.push(['test suites', el('ul', {class: 'suites'}, suites)]);
   const body = [el('dl', {class: 'rows'}, entries.map(([key, node]) =>
     [el('dt', {text: key}), el('dd', {}, node)]))];
@@ -1019,7 +1023,7 @@ function apiPanel() {
   return panel('API', VCALM + '#http-api', el('p', {class: 'note', text:
     'Open endpoints need nothing; the others need a session with the scope shown. '
     + 'The console calls the agent\'s instances for you; the test suites, wallets and '
-    + 'verifiers call the agent directly (see the Implementation tab).'}),
+    + 'verifiers call the agent directly (see their configurations above).'}),
     el('div', {class: 'api'}, API.map(([verb, path, level]) => [
       el('span', {class: 'verb', text: verb}), el('span', {text: path}),
       el('span', {class: 'level'}, pill(level, LEVEL_TONE[level]))])));
@@ -1361,8 +1365,11 @@ function refId(ref) {
 }
 
 // ---- Router
+// The tabs shown without a session
+const PUBLIC_TABS = ['/', '/test-suites'];
 const VIEWS_BY_PATH = [
   [/^\/$/, viewImplementation, '/'],
+  [/^\/test-suites$/, viewTestSuites, '/test-suites'],
   [/^\/workflows$/, viewWorkflows, '/workflows'],
   [/^\/workflows\/([^/]+)$/, viewWorkflow, '/workflows'],
   [/^\/workflows\/([^/]+)\/exchanges\/([^/]+)(?:\/(?:vpr|protocols))?$/, viewExchange, '/workflows'],
@@ -1404,6 +1411,7 @@ async function render() {
   out.classList.remove('fresh');
   void out.offsetWidth;
   out.classList.add('fresh');
+  if(location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
 (async () => {
