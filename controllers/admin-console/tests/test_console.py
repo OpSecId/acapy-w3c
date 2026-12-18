@@ -8,7 +8,7 @@ from admin_console import auth, sign
 from admin_console.settings import Settings
 
 from .conftest import CONSOLE, OTHER_KEY, body_of, did_of, sign_in, sync
-from .fake_agent import jwt
+from .fake_agent import ALLOCATOR, jwt
 
 # Settings
 
@@ -388,10 +388,27 @@ async def test_implementation_points_suites_at_the_agent(fake, signed_in):
     assert data["baseUrl"] == fake.base and data["console"] == CONSOLE
     assert data["oauth2"]["tokenEndpoint"] == f"{fake.base}/oauth2/token"
     suites = {suite["id"]: suite for suite in data["suites"]}
+    # Issuers that add status entries are left out of the plain suites
     issuers = suites["vc-di-eddsa"]["implementation"]["issuers"]
-    assert issuers[0]["endpoint"] == f"{fake.base}/issuers/status/credentials/issue"
+    assert [i["endpoint"] for i in issuers] == [
+        f"{fake.base}/issuers/rdfc/credentials/issue"
+    ]
     assert "oauth2" not in suites["vc-data-model-2.0"]["implementation"]
+    status_suite = suites["vc-bitstring-status-list"]["implementation"]
+    assert [i["endpoint"] for i in status_suite["issuers"]] == [
+        f"{fake.base}/issuers/status/credentials/issue"
+    ]
     vcalm = suites["vcalm"]["implementation"]
     assert vcalm["workflows"][0]["interactionUrl"].startswith(f"{CONSOLE}/interactions/")
-    assert vcalm["issuers"][0]["endpoint"] == f"{fake.base}/issuers/multi"
+    assert [(i["endpoint"], i["tags"]) for i in vcalm["issuers"]] == [
+        (f"{fake.base}/issuers/status", ["VCALM"]),
+        (f"{fake.base}/issuers/multi", ["VCALM", "multiProofs"]),
+    ]
+    assert vcalm["status"] == [
+        {
+            "endpoint": f"{fake.base}/statuses/default",
+            "tags": ["VCALM"],
+            "options": {"indexAllocator": ALLOCATOR},
+        }
+    ]
     assert "module.exports" in suites["vcalm"]["localConfig"]

@@ -8,6 +8,7 @@ from aiohttp import web
 
 CLIENT = ("console", "client-secret")
 API_KEY = "admin-key"
+ALLOCATOR = "urn:uuid:5f0c8a3e-7d2b-4c61-9a4e-2b8f1d6c3e70"
 
 
 def q(value: str) -> str:
@@ -276,11 +277,23 @@ class FakeAgent:
             request,
             [
                 {
+                    "id": "did:key:z6MkRdfc",
+                    "role": "issuer",
+                    "instance": "rdfc",
+                    "verificationMethod": "did:key:z6MkRdfc#z6MkRdfc",
+                    "cryptosuites": ["eddsa-rdfc-2022"],
+                },
+                {
                     "id": "did:key:z6MkIssuer",
                     "role": "issuer",
                     "instance": "status",
                     "verificationMethod": "did:key:z6MkIssuer#z6MkIssuer",
                     "cryptosuites": ["eddsa-rdfc-2022"],
+                    "status": {
+                        "service": "default",
+                        "statusPurposes": ["revocation"],
+                        "indexAllocator": ALLOCATOR,
+                    },
                 },
                 {
                     "id": "did:key:z6MkMulti",
@@ -288,6 +301,12 @@ class FakeAgent:
                     "instance": "multi",
                     "verificationMethod": "did:key:z6MkMulti#z6MkMulti",
                     "cryptosuites": ["eddsa-rdfc-2022", "eddsa-jcs-2022"],
+                },
+                {
+                    "id": "did:key:z6MkIssuer",
+                    "role": "status",
+                    "instance": "default",
+                    "issuer": "status",
                 },
                 {
                     "id": "did:key:z6MkHolder",

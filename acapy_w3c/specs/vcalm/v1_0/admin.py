@@ -25,7 +25,7 @@ from marshmallow import fields, validate
 from ....common.config import Config
 from ....common.server import CONFIG_KEY, PROFILE_KEY
 from . import http
-from .instances import holder_instances, issuer_instances, signer_for
+from .instances import holder_instances, issuer_instances, signer_for, status_instances
 from .services import holder, issuer, status
 from .workflows import exchanges
 
@@ -216,25 +216,49 @@ async def list_status_lists(request: web.Request) -> web.Response:
     )
 
 
-@docs(tags=[TAG], summary="List the DIDs of issuer and holder instances")
+@docs(tags=[TAG], summary="List the DIDs of issuer, status and holder instances")
 @querystring_schema(PageQuerySchema())
 @response_schema(ResultsSchema(), 200, description="")
 @tenant_authentication
 async def list_identifiers(request: web.Request) -> web.Response:
-    """GET /w3c/vcalm/identifiers: each instance's DID, issuers first."""
+    """GET /w3c/vcalm/identifiers: each instance's DID.
+
+    Issuers first, with the status entries they add (``status``); then
+    status instances, with the DID of the issuer instance that signs their
+    status list credentials; then holders.
+    """
     view = plugin_view(request)
     config = http.config(view)
     store = http.store(view)
     results = []
+    issuer_dids = {}
     for instance in sorted(issuer_instances(config.issuers).values(), key=lambda i: i.id):
         did, signer = await signer_for(store, instance)
+        issuer_dids[instance.id] = did
+        entry = {
+            "id": did,
+            "role": "issuer",
+            "instance": instance.id,
+            "verificationMethod": signer.verification_method,
+            "cryptosuites": list(instance.cryptosuites),
+        }
+        if instance.status_service:
+            entry["status"] = {
+                "service": instance.status_service,
+                "statusPurposes": list(instance.status_purposes),
+            }
+            if instance.index_allocator:
+                entry["status"]["indexAllocator"] = instance.index_allocator
+        results.append(entry)
+    for status_instance in sorted(
+        status_instances(config.statuses).values(), key=lambda s: s.id
+    ):
         results.append(
             {
-                "id": did,
-                "role": "issuer",
-                "instance": instance.id,
-                "verificationMethod": signer.verification_method,
-                "cryptosuites": list(instance.cryptosuites),
+                "id": issuer_dids.get(status_instance.issuer),
+                "role": "status",
+                "instance": status_instance.id,
+                "issuer": status_instance.issuer,
             }
         )
     for holder_id in sorted(holder_instances(config.holders)):
