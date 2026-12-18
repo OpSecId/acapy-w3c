@@ -1,46 +1,49 @@
-"""The eddsa-rdfc-2022 cryptosuite.
+"""The ecdsa-rdfc-2019 cryptosuite.
 
-Spec: Data Integrity EdDSA Cryptosuites v1.0, 3.2 eddsa-rdfc-2022
-https://www.w3.org/TR/vc-di-eddsa/#eddsa-rdfc-2022
+Spec: Data Integrity ECDSA Cryptosuites v1.0, 3.2 ecdsa-rdfc-2019
+https://www.w3.org/TR/vc-di-ecdsa/#ecdsa-rdfc-2019
 
 RDF Dataset Canonicalization runs in JSON-LD safe mode, so dropped terms
-and relative IRIs raise DATA_LOSS_DETECTION_ERROR ("implementations will
-detect dataset poisoning by default"; VC Data Integrity 2.4.3).
+and relative IRIs raise DATA_LOSS_DETECTION_ERROR (VC Data Integrity 2.4.3).
 """
 
 import copy
 
 from pyld.jsonld import JsonLdError
 
-from ....common import jsonld
-from ....common.problems import (
+from .....common import jsonld
+from .....common.problems import (
     DATA_LOSS_DETECTION_ERROR,
     PROOF_GENERATION_ERROR,
     PROOF_TRANSFORMATION_ERROR,
     PROOF_VERIFICATION_ERROR,
     ProblemError,
 )
-from ...vc_data_integrity.v1_0.algorithms import is_datetime
-from ...vc_data_integrity.v1_0.models import (
+from ....vc_data_integrity.v1_0.algorithms import is_datetime
+from ....vc_data_integrity.v1_0.models import (
     DATA_INTEGRITY_PROOF,
     CryptosuiteResult,
     Signer,
 )
-from .common import (
+from ..algorithms import (
+    KEY_TYPES,
     decode_proof_value,
+    hash_text,
     multibase_base58btc,
     proof_serialization,
-    proof_verification,
-    sha256,
+    retrieve_key,
+    signer_key_type,
+    verify_signature,
 )
 
-CRYPTOSUITE = "eddsa-rdfc-2022"
+CRYPTOSUITE = "ecdsa-rdfc-2019"
 
 
-class EddsaRdfc2022:
-    """The eddsa-rdfc-2022 cryptosuite instance (3.1 Instantiate Cryptosuite)."""
+class EcdsaRdfc2019:
+    """The ecdsa-rdfc-2019 cryptosuite instance (3.1 Instantiate Cryptosuite)."""
 
     name = CRYPTOSUITE
+    key_types = KEY_TYPES
 
     async def create_proof(
         self, unsecured_document: dict, options: dict, signer: Signer
@@ -58,9 +61,10 @@ class EddsaRdfc2022:
 async def create_proof(unsecured_document: dict, options: dict, signer: Signer) -> dict:
     """Create a data integrity proof.
 
-    Spec: 3.2.1 Create Proof (eddsa-rdfc-2022)
-    https://www.w3.org/TR/vc-di-eddsa/#create-proof-eddsa-rdfc-2022
+    Spec: 3.2.1 Create Proof (ecdsa-rdfc-2019)
+    https://www.w3.org/TR/vc-di-ecdsa/#create-proof-ecdsa-rdfc-2019
     """
+    key_type = signer_key_type(signer)
     # 1: proof is a clone of the options
     proof = copy.deepcopy(options)
     # 2: proofConfig
@@ -69,8 +73,8 @@ async def create_proof(unsecured_document: dict, options: dict, signer: Signer) 
     )
     # 3: transformedData
     transformed_data = transformation(unsecured_document, options)
-    # 4: hashData
-    hash_data = hashing(transformed_data, proof_config)
+    # 4: hashData, with the hash of the signing key's curve
+    hash_data = hashing(transformed_data, proof_config, key_type)
     # 5: proofBytes
     proof_bytes = proof_serialization(hash_data, signer)
     # 6: proof.proofValue, base58-btc Multibase
@@ -87,8 +91,8 @@ async def verify_proof(
     ``unsecured_document`` is the secured document without the proof being
     verified (step 1); ``proof`` is securedDocument.proof.
 
-    Spec: 3.2.2 Verify Proof (eddsa-rdfc-2022)
-    https://www.w3.org/TR/vc-di-eddsa/#verify-proof-eddsa-rdfc-2022
+    Spec: 3.2.2 Verify Proof (ecdsa-rdfc-2019)
+    https://www.w3.org/TR/vc-di-ecdsa/#verify-proof-ecdsa-rdfc-2019
     """
     try:
         # 1, 2: unsecuredDocument and proofOptions
@@ -102,12 +106,12 @@ async def verify_proof(
         proof_config = proof_configuration(
             unsecured_document, proof_options, PROOF_VERIFICATION_ERROR
         )
-        # 6: hashData
-        hash_data = hashing(transformed_data, proof_config)
+        # 6: hashData; 3.2.4 hashes by the curve of the verification
+        # method's key, so the key is retrieved first
+        public_key = await retrieve_key(proof_options, profile=profile)
+        hash_data = hashing(transformed_data, proof_config, public_key.algorithm)
         # 7: verified
-        verified = await proof_verification(
-            hash_data, proof_bytes, proof_options, profile=profile
-        )
+        verified = proof_verification(hash_data, proof_bytes, public_key)
     except ProblemError as error:
         return CryptosuiteResult(verified=False, errors=[error.problem()])
     # 8
@@ -116,7 +120,7 @@ async def verify_proof(
             verified=False,
             errors=[
                 ProblemError(
-                    PROOF_VERIFICATION_ERROR, "the EdDSA signature does not verify"
+                    PROOF_VERIFICATION_ERROR, "the ECDSA signature does not verify"
                 ).problem()
             ],
         )
@@ -126,8 +130,8 @@ async def verify_proof(
 def transformation(unsecured_document: dict, options: dict) -> str:
     """Transform an unsecured document for hashing.
 
-    Spec: 3.2.3 Transformation (eddsa-rdfc-2022)
-    https://www.w3.org/TR/vc-di-eddsa/#transformation-eddsa-rdfc-2022
+    Spec: 3.2.3 Transformation (ecdsa-rdfc-2019)
+    https://www.w3.org/TR/vc-di-ecdsa/#transformation-ecdsa-rdfc-2019
     """
     # 1: type and cryptosuite
     if options.get("type") != DATA_INTEGRITY_PROOF or options.get("cryptosuite") != (
@@ -141,14 +145,22 @@ def transformation(unsecured_document: dict, options: dict) -> str:
     return canonize(unsecured_document, PROOF_TRANSFORMATION_ERROR)
 
 
-def hashing(transformed_document: str, canonical_proof_config: str) -> bytes:
+def hashing(
+    transformed_document: str, canonical_proof_config: str, key_type: str
+) -> bytes:
     """Hash the transformed document and proof configuration.
 
-    Spec: 3.2.4 Hashing (eddsa-rdfc-2022)
-    https://www.w3.org/TR/vc-di-eddsa/#hashing-eddsa-rdfc-2022
+    Spec: 3.2.4 Hashing (ecdsa-rdfc-2019)
+    https://www.w3.org/TR/vc-di-ecdsa/#hashing-ecdsa-rdfc-2019
+
+    SHA-256 for a P-256 key (32 bytes each), SHA-384 for P-384 (48 bytes).
     """
-    # 1-3: proofConfigHash followed by transformedDocumentHash
-    return sha256(canonical_proof_config) + sha256(transformed_document)
+    # 1: proofConfigHash
+    proof_config_hash = hash_text(key_type, canonical_proof_config)
+    # 2: transformedDocumentHash
+    transformed_document_hash = hash_text(key_type, transformed_document)
+    # 3: proofConfigHash followed by transformedDocumentHash
+    return proof_config_hash + transformed_document_hash
 
 
 def proof_configuration(
@@ -156,8 +168,8 @@ def proof_configuration(
 ) -> str:
     """Build the canonical proof configuration.
 
-    Spec: 3.2.5 Proof Configuration (eddsa-rdfc-2022)
-    https://www.w3.org/TR/vc-di-eddsa/#proof-configuration-eddsa-rdfc-2022
+    Spec: 3.2.5 Proof Configuration (ecdsa-rdfc-2019)
+    https://www.w3.org/TR/vc-di-ecdsa/#proof-configuration-ecdsa-rdfc-2019
 
     Errors convey PROOF_GENERATION_ERROR, as the algorithm says; when it runs
     inside Verify Proof, they are reported as PROOF_VERIFICATION_ERROR.
@@ -182,6 +194,15 @@ def proof_configuration(
     proof_config["@context"] = unsecured_document.get("@context")
     # 5, 6
     return canonize(proof_config, error_type)
+
+
+def proof_verification(hash_data: bytes, proof_bytes: bytes, public_key) -> bool:
+    """Verify a signature over the hash data.
+
+    Spec: 3.2.7 Proof Verification (ecdsa-rdfc-2019)
+    https://www.w3.org/TR/vc-di-ecdsa/#proof-verification-ecdsa-rdfc-2019
+    """
+    return verify_signature(public_key, hash_data, proof_bytes)
 
 
 def canonize(document: dict, error_type: str) -> str:

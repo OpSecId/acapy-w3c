@@ -334,7 +334,7 @@ async def test_verify_signed_v1_1_presentation(client):
     from aries_askar import Key, KeyAlg
 
     from acapy_w3c.specs.vc_data_integrity.v1_0 import algorithms
-    from acapy_w3c.specs.vc_di_eddsa.v1_0.common import Ed25519Signer, did_key
+    from acapy_w3c.specs.vc_di_eddsa.v1_0.algorithms import Ed25519Signer, did_key
 
     response = await issue_v1_1(client, "rdfc")
     vc = (await response.json())["verifiableCredential"]

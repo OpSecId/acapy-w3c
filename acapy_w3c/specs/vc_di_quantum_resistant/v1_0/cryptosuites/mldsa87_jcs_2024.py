@@ -1,17 +1,15 @@
-"""ML-DSA cryptosuites.
+"""The mldsa87-jcs-2024 cryptosuite: ML-DSA-87, jcs canonicalization, SHA-512.
 
-Spec: 3.3 ML-DSA Cryptosuites
-https://www.w3.org/TR/vc-di-quantum-resistant/#MLDSA_Cypthersuites
+Spec: none yet. The editor's draft (w3c/vc-di-quantum-resistant main 7024c66,
+2026-12-14) lists this suite in its ML-DSA Cryptosuites table inside an HTML
+comment, so neither the editor's draft nor the First Public Working Draft
+defines it.
+https://w3c.github.io/vc-di-quantum-resistant/#MLDSA_Cryptosuites
 
-The cryptosuites will register with the VC Data Integrity cryptosuite
-registry.
+Not implemented yet.
 """
 
-CRYPTOSUITES = (
-    "mldsa44-rdfc-2024",
-    "mldsa44-jcs-2024",
-    "mldsa44-sd-2024",
-)
+CRYPTOSUITE = "mldsa87-jcs-2024"
 
 
 async def create_proof(unsecured_document: dict, options: dict) -> dict:

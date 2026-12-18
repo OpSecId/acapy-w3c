@@ -11,12 +11,12 @@ from aries_askar import Key, KeyAlg
 from acapy_w3c.common import jsonld, multikey
 from acapy_w3c.common.multikey import KeySigner
 from acapy_w3c.specs.vc_data_integrity.v1_0 import algorithms
-from acapy_w3c.specs.vc_di_ecdsa.v1_0 import (
+from acapy_w3c.specs.vc_di_ecdsa.v1_0 import selective_disclosure as sd
+from acapy_w3c.specs.vc_di_ecdsa.v1_0.cryptosuites import (
     ecdsa_jcs_2019,
     ecdsa_rdfc_2019,
     ecdsa_sd_2023,
 )
-from acapy_w3c.specs.vc_di_ecdsa.v1_0 import selective_disclosure as sd
 from acapy_w3c.specs.vcalm.v1_0 import routes
 
 VECTORS = Path(__file__).parent / "vectors" / "vc-di-ecdsa"
