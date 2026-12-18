@@ -1,4 +1,4 @@
-"""A fake acapy_w3c agent: token, VCALM, admin list and multitenancy endpoints."""
+"""A fake w3c-vc-implementation agent: token, VCALM, admin list and multitenancy endpoints."""
 
 import base64
 import json

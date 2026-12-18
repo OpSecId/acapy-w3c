@@ -1,4 +1,4 @@
-"""The admin console: a VCALM coordinator for an acapy_w3c agent.
+"""The admin console: a VCALM coordinator for a w3c-vc-implementation agent.
 
 An ACA-Py controller, not a plugin. It serves:
 

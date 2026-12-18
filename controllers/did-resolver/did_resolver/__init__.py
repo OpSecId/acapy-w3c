@@ -1,1 +1,4 @@
-"""A DID resolver page in front of an acapy_w3c agent (an ACA-Py controller)."""
+"""A DID resolver page in front of a w3c-vc-implementation agent.
+
+An ACA-Py controller.
+"""

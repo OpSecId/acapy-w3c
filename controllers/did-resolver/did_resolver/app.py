@@ -1,4 +1,4 @@
-"""The DID resolver controller: a resolver page in front of an acapy_w3c agent.
+"""The DID resolver controller: a resolver page in front of a w3c-vc-implementation agent.
 
 The page calls ``/1.0/identifiers/{did}`` on its own origin, and this app
 forwards those calls to the agent's DID Resolution HTTP(S) binding, so the
@@ -11,7 +11,7 @@ other Accept gets a 404.
 
 Settings, from the environment:
 
-- ``AGENT_URL``: base URL of the agent's public server (the acapy_w3c port),
+- ``AGENT_URL``: base URL of the agent's public server (its ``vcalm.port``),
   for example ``http://localhost:8080``. Required.
 - ``HOST`` and ``PORT``: where this app listens. Defaults ``0.0.0.0`` and
   ``8000``.

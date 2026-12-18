@@ -1,4 +1,4 @@
-# acapy-w3c
+# w3c-vc-implementation
 
 An [ACA-Py](https://github.com/openwallet-foundation/acapy) plugin that
 implements W3C specifications: DID Resolution and the Verifiable
@@ -40,8 +40,8 @@ separate from the ACA-Py admin API, so clients do not need the admin API key.
 | [VC Forgery Defense](https://www.w3.org/TR/vc-forgery-defense/) | v1.0 | Working Draft, 2026-08-25 | `vc_forgery_defense` | none |
 | [VCALM](https://www.w3.org/TR/vcalm/) | v1.0 | Working Draft, 2026-12-07 | `vcalm` | issuer, verifier, holder, status and workflow services, interaction URLs (see [VCALM endpoints](#vcalm-endpoints)) |
 
-Packages are under `acapy_w3c.specs`. Each records the version and draft it
-follows in its `SPEC` metadata.
+Packages are under `w3c_vc_implementation.specs`. Each records the version
+and draft it follows in its `SPEC` metadata.
 
 Supported DID methods for DID Resolution:
 
@@ -73,25 +73,28 @@ test setup.
 Load every specification:
 
 ```sh
-aca-py start --plugin acapy_w3c ...
+aca-py start --plugin w3c_vc_implementation ...
 ```
 
 Or load a single one:
 
 ```sh
-aca-py start --plugin acapy_w3c.specs.did_resolution ...
+aca-py start --plugin w3c_vc_implementation.specs.did_resolution ...
 ```
 
-The public server reads its settings from the `acapy_w3c` section of
-`--plugin-config`, or from `--plugin-config-value`. Environment variables
-are the fallback.
+The plugin reads its settings from the `w3c-vc-implementation` section of
+`--plugin-config`, or from `--plugin-config-value`
+(`w3c-vc-implementation.vcalm.port=8080`). Environment variables are the
+fallback. The public server's settings are in the section's `vcalm` block;
+the server serves the VCALM endpoints and DID resolution.
 
 | Setting | Environment variable | Description |
 |---|---|---|
-| `host` | `ACAPY_W3C_HOST` | Interface the public server listens on |
-| `port` | `ACAPY_W3C_PORT` | Port the public server listens on (default `8080`) |
-| `tls_cert` | `ACAPY_W3C_TLS_CERT` | PEM certificate chain; with `tls_key`, the server serves HTTPS |
-| `tls_key` | `ACAPY_W3C_TLS_KEY` | PEM private key of `tls_cert` |
+| `vcalm.host` | `ACAPY_W3C_VCALM_HOST` | Interface the public server listens on |
+| `vcalm.port` | `ACAPY_W3C_VCALM_PORT` | Port the public server listens on (default `8080`) |
+| `vcalm.tls_cert` | `ACAPY_W3C_VCALM_TLS_CERT` | PEM certificate chain; with `tls_key`, the server serves HTTPS |
+| `vcalm.tls_key` | `ACAPY_W3C_VCALM_TLS_KEY` | PEM private key of `tls_cert` |
+| `vcalm.base_url` | `ACAPY_W3C_VCALM_BASE_URL` | The server's public URL, which the URLs it publishes start with (default `http://localhost:<port>`) |
 | `cache_max_ttl` | `ACAPY_W3C_CACHE_MAX_TTL` | Longest time a fetched file stays cached, in seconds (default `3600`) |
 | `cache_negative_ttl` | `ACAPY_W3C_CACHE_NEGATIVE_TTL` | How long a failed fetch stays cached, in seconds (default `60`) |
 | `cache_max_entries` | `ACAPY_W3C_CACHE_MAX_ENTRIES` | Most cached files kept (default `1000`) |
@@ -104,11 +107,13 @@ it, or set both.
 
 ```yaml
 # --plugin-config plugin-config.yml
-acapy_w3c:
-  host: 0.0.0.0
-  port: 8080
-  # tls_cert: /path/to/cert.pem
-  # tls_key: /path/to/key.pem
+w3c-vc-implementation:
+  vcalm:
+    host: 0.0.0.0
+    port: 8080
+    base_url: https://vc.example
+    # tls_cert: /path/to/cert.pem
+    # tls_key: /path/to/key.pem
 ```
 
 All specifications share one server and one configuration section.
@@ -123,7 +128,7 @@ They talk to the agent over HTTP and import nothing from the plugin.
   resolver page. It forwards `GET /1.0/identifiers/{did}` to the agent and
   shows the result. `GET /{did}` with `Accept: application/did-resolution`
   is a shortcut for the same request. Run it beside the agent with
-  `AGENT_URL` set to the agent's acapy_w3c public server.
+  `AGENT_URL` set to the agent's public server.
 - [`controllers/admin-console`](controllers/admin-console/README.md): a VCALM
   coordinator. It serves the console page, interaction URLs and callback
   URLs, keeps an index of the agent's records from the admin list endpoints
@@ -135,10 +140,10 @@ They talk to the agent over HTTP and import nothing from the plugin.
 ### Layout
 
 ```
-acapy_w3c/
+w3c_vc_implementation/
   __init__.py               setup(): sets up every spec
   common/                   code shared by every spec
-    config.py               acapy_w3c settings and ACAPY_W3C_* variables
+    config.py               plugin settings and ACAPY_W3C_* variables
     server.py               public aiohttp server
     models.py               base pydantic model (camelCase JSON aliases)
     jsonld.py               JSON-LD document loader
@@ -327,10 +332,10 @@ The command line follows the interface of the
 [W3C test suite](https://github.com/w3c/vc-jose-cose-test-suite):
 
 ```sh
-uv run python -m acapy_w3c.specs.vc_jose_cose.cli issue \
+uv run python -m w3c_vc_implementation.specs.vc_jose_cose.cli issue \
   --input credential.json --key vm.json --feature credential_sdjwt \
   --sd '["credentialSubject.address"]' --output out.json
-uv run python -m acapy_w3c.specs.vc_jose_cose.cli verify \
+uv run python -m w3c_vc_implementation.specs.vc_jose_cose.cli verify \
   --input token.txt --key vm.json --feature credential_sdjwt --output out.json
 ```
 
@@ -447,9 +452,10 @@ uv run pytest
 Build from the repo root:
 
 ```sh
-docker build -f docker/Dockerfile -t acapy-w3c .
+docker build -f docker/Dockerfile -t w3c-vc-implementation .
 docker run --rm -p 3001:3001 -p 8080:8080 -e ACAPY_ADMIN_API_KEY=... \
-  -e ACAPY_WALLET_NAME=acapy-w3c -e ACAPY_WALLET_KEY=... acapy-w3c
+  -e ACAPY_WALLET_NAME=w3c-vc-implementation -e ACAPY_WALLET_KEY=... \
+  w3c-vc-implementation
 ```
 
 `docker/default.yml` holds no secrets. The agent needs `ACAPY_ADMIN_API_KEY`
@@ -460,7 +466,7 @@ made by an earlier image is named `acapy-w3c`.
 command line instead:
 
 ```sh
-docker build -f docker/vc-jose-cose.Dockerfile -t acapy-w3c-jose-cose .
+docker build -f docker/vc-jose-cose.Dockerfile -t w3c-vc-implementation-jose-cose .
 ```
 
 `docker/default.yml` is the ACA-Py config the image starts with. Its admin

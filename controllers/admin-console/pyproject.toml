@@ -1,7 +1,7 @@
 [project]
 name = "admin-console"
 version = "0.1.0"
-description = "Admin console for an acapy_w3c agent: a VCALM coordinator and ACA-Py controller."
+description = "Admin console for a w3c-vc-implementation agent: a VCALM coordinator and ACA-Py controller."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.13,<4"

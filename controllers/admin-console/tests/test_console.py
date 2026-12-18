@@ -34,7 +34,7 @@ def test_settings_defaults():
         "default",
     )
     assert settings.client_id is None
-    assert settings.implementation == "acapy-w3c"
+    assert settings.implementation == "w3c-vc-implementation"
 
 
 def test_implementation_name_falls_back_to_the_title():

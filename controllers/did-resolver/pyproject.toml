@@ -1,7 +1,7 @@
 [project]
 name = "did-resolver"
 version = "0.1.0"
-description = "DID resolver page for an acapy_w3c agent: an ACA-Py controller."
+description = "DID resolver page for a w3c-vc-implementation agent: an ACA-Py controller."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.13,<4"

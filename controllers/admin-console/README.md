@@ -1,6 +1,6 @@
 # Admin console
 
-An admin console for an [acapy_w3c](../../README.md) agent. It is an ACA-Py
+An admin console for a [w3c-vc-implementation](../../README.md) agent. It is an ACA-Py
 controller, not a plugin: a separate app that talks to the agent over HTTP.
 
 The console is a [VCALM](https://www.w3.org/TR/vcalm/) coordinator. It serves:
@@ -19,8 +19,8 @@ the agent's admin list endpoints (`/w3c/vcalm/*`).
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `AGENT_URL` | The agent's public server (the acapy_w3c port), as the console reaches it | required |
-| `AGENT_PUBLIC_URL` | The same server's URL as the agent writes it into records (its `base_url`) | `AGENT_URL` |
+| `AGENT_URL` | The agent's public server (its `vcalm.port`), as the console reaches it | required |
+| `AGENT_PUBLIC_URL` | The same server's URL as the agent writes it into records (its `vcalm.base_url`) | `AGENT_URL` |
 | `AGENT_ADMIN_URL` | The agent's ACA-Py admin API | required |
 | `AGENT_ADMIN_API_KEY` | The admin API key, if the agent has one | none |
 | `AGENT_TENANT_TOKEN` | With multitenancy, a tenant's token: the console indexes that tenant's wallet | none |
@@ -32,7 +32,7 @@ the agent's admin list endpoints (`/w3c/vcalm/*`).
 | `CONSOLE_ACCENT` | Brand color, `#rrggbb` | the page's blue |
 | `CONSOLE_GRANTS` | JSON object from a did:key to the scopes it may add, `create` and `manage` | `{}` |
 | `CONSOLE_ISSUER`, `CONSOLE_VERIFIER`, `CONSOLE_HOLDER`, `CONSOLE_STATUS` | The agent's instances the page works with | `status`, `default`, `default`, `default` |
-| `CONSOLE_IMPLEMENTATION` | The implementation's name in test-suite configurations | `CONSOLE_TITLE` if set, else `acapy-w3c` |
+| `CONSOLE_IMPLEMENTATION` | The implementation's name in test-suite configurations | `CONSOLE_TITLE` if set, else `w3c-vc-implementation` |
 | `CONSOLE_DB` | The SQLite file | `admin-console.db` |
 | `CONSOLE_SYNC_SECONDS` | Seconds between index syncs; `0` turns the sync off | `60` |
 
